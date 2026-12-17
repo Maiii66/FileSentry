@@ -1,6 +1,7 @@
 """Render smoke tests for FileSentry UI components."""
 
 from ui.components import (
+    display_filename,
     render_history_table,
     render_report_card,
     render_sidebar,
@@ -127,3 +128,15 @@ def test_render_history_table_returns_html_and_escapes_filename():
     assert "<script>x</script>" not in html
     assert "Recent processing" in html
     _assert_no_codeblock_indentation(html)
+
+
+def test_display_filename_strips_upload_timestamp_prefix():
+    assert display_filename("20260404-153000_orders.csv") == "orders.csv"
+    assert display_filename("20260101-000000_my file.json") == "my file.json"
+
+
+def test_display_filename_keeps_nonmatching_names():
+    assert display_filename("orders.csv") == "orders.csv"
+    assert display_filename("2026040-153000_orders.csv") == "2026040-153000_orders.csv"
+    assert display_filename("20260404-15300_orders.csv") == "20260404-15300_orders.csv"
+    assert display_filename("") == ""

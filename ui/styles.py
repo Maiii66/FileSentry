@@ -214,7 +214,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
   padding-top: 32px;
 }}
 .fs-page-header {{
@@ -274,9 +274,9 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
   gap: 12px;
 }}
 .fs-stat-label {{
-  font-size: 14px;
-  line-height: 22px;
-  font-weight: 600;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
   color: var(--on-surface-variant);
   margin: 0;
 }}

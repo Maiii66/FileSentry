@@ -9,6 +9,13 @@ from typing import Any
 
 from config import settings
 
+_UPLOAD_TS_PREFIX_RE = re.compile(r"^\d{8}-\d{6}_")
+
+
+def display_filename(name: str) -> str:
+    raw = "" if name is None else str(name)
+    return _UPLOAD_TS_PREFIX_RE.sub("", raw, count=1)
+
 
 def esc(value: Any) -> str:
     return html.escape("" if value is None else str(value), quote=True)
@@ -355,7 +362,7 @@ def render_report_card(report: dict[str, Any] | None, processing: bool = False, 
 
     status = status_label(report.get("status"))
     is_processing = processing or _status_norm(report.get("status")) == "processing"
-    filename = str(report.get("filename", "-"))
+    filename = display_filename(str(report.get("filename", "-")))
     issues = report.get("issues", []) or []
     checks_html = "".join(_map_checks(report, processing=is_processing))
 
@@ -446,7 +453,7 @@ def render_history_table(reports: list[dict[str, Any]], pending_uploads: list[di
         name = str(r.get("filename", "-"))
         seen_names.add(name)
         rows.append({
-            "filename": name,
+            "filename": display_filename(name),
             "status": status_label(r.get("status")),
             "time": r.get("processed_at"),
             "size": r.get("size_bytes"),
@@ -459,7 +466,7 @@ def render_history_table(reports: list[dict[str, Any]], pending_uploads: list[di
         if name in seen_names:
             continue
         rows.append({
-            "filename": name,
+            "filename": display_filename(name),
             "status": "Processing",
             "time": p.get("uploaded_at"),
             "size": p.get("size_bytes"),
