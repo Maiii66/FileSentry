@@ -1,0 +1,71 @@
+"""Configuration for FileSentry."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+def _get_env(name: str, default: str) -> str:
+    value = os.getenv(name)
+    if value is None or value.strip() == "":
+        return default
+    return value.strip()
+
+
+def _get_int_env(name: str, default: int) -> int:
+    raw = _get_env(name, str(default))
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def _get_float_env(name: str, default: float) -> float:
+    raw = _get_env(name, str(default))
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
+def _get_csv_env(name: str, default: list[str]) -> list[str]:
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default[:]
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+@dataclass(frozen=True)
+class Settings:
+    aws_region: str
+    s3_bucket: str
+    max_file_size_mb: float
+    required_columns: list[str]
+    uploads_prefix: str
+    reports_prefix: str
+    poll_interval_seconds: int
+    poll_timeout_seconds: int
+
+
+def get_settings() -> Settings:
+    return Settings(
+        aws_region=_get_env("AWS_REGION", "us-east-1"),
+        s3_bucket=_get_env("S3_BUCKET", ""),
+        max_file_size_mb=_get_float_env("MAX_FILE_SIZE_MB", 5.0),
+        required_columns=_get_csv_env(
+            "REQUIRED_COLUMNS",
+            ["order_id", "customer_id", "product_id", "order_date"],
+        ),
+        uploads_prefix=_get_env("UPLOADS_PREFIX", "uploads/"),
+        reports_prefix=_get_env("REPORTS_PREFIX", "reports/"),
+        poll_interval_seconds=_get_int_env("POLL_INTERVAL_SECONDS", 2),
+        poll_timeout_seconds=_get_int_env("POLL_TIMEOUT_SECONDS", 30),
+    )
+
+
+settings = get_settings()

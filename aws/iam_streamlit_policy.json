@@ -1,0 +1,42 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "UploadFiles",
+      "Effect": "Allow",
+      "Action": [
+        "s3:PutObject"
+      ],
+      "Resource": "arn:aws:s3:::YOUR_BUCKET_NAME/uploads/*"
+    },
+    {
+      "Sid": "ReadReportsAndUploads",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::YOUR_BUCKET_NAME/reports/*",
+        "arn:aws:s3:::YOUR_BUCKET_NAME/uploads/*"
+      ]
+    },
+    {
+      "Sid": "ListReportsAndUploads",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket"
+      ],
+      "Resource": "arn:aws:s3:::YOUR_BUCKET_NAME",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "reports/*",
+            "uploads/*",
+            "reports/",
+            "uploads/"
+          ]
+        }
+      }
+    }
+  ]
+}
