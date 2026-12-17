@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 import streamlit as st
 
@@ -16,220 +16,125 @@ from aws.s3_upload import (
     upload_file_to_s3,
 )
 from config import settings
+from ui.components import (
+    format_size_compact,
+    relative_time,
+    render_history_table,
+    render_report_card,
+    render_sidebar,
+    render_stat_cards,
+    status_label,
+)
+from ui.styles import get_app_css
 
 
 SUPPORTED_EXTENSIONS = ["csv", "json", "txt"]
 
 
-def _inject_css() -> None:
-    st.markdown(
-        """
-        <style>
-        .block-container { padding-top: 2rem; padding-bottom: 2rem; max-width: 1200px; }
-        .fs-badge {
-            display: inline-block;
-            padding: 0.35rem 0.9rem;
-            border-radius: 999px;
-            font-weight: 700;
-            font-size: 0.95rem;
-            letter-spacing: 0.02em;
-        }
-        .fs-valid { background: #D1FAE5; color: #065F46; border: 1px solid #6EE7B7; }
-        .fs-rejected { background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; }
-        .fs-processing { background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
-        .fs-card {
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-radius: 12px;
-            padding: 1rem 1.1rem;
-        }
-        .fs-muted { color: #64748B; font-size: 0.9rem; }
-        .fs-section-title { margin-bottom: 0.25rem; }
-        </style>
-        """,
-        unsafe_allow_html=True,
-    )
+# No demo/sample data: all UI values come from config or real S3 reports.
 
 
-def _status_badge(status: str) -> str:
-    status_norm = (status or "").strip().lower()
-    if status_norm == "valid":
-        label, cls = "VALID", "fs-valid"
-    elif status_norm == "rejected":
-        label, cls = "REJECTED", "fs-rejected"
-    else:
-        label, cls = "PROCESSING", "fs-processing"
-    return f'<span class="fs-badge {cls}">{label}</span>'
-
-
-def _fmt_time(value: object) -> str:
-    if value is None:
-        return "-"
-    if isinstance(value, datetime):
-        return value.strftime("%Y-%m-%d %H:%M:%S UTC")
-    if isinstance(value, str):
-        # Try to display ISO nicely
-        try:
-            dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
-            return dt.strftime("%Y-%m-%d %H:%M:%S UTC")
-        except ValueError:
-            return value
-    return str(value)
-
-
-def _fmt_size(num_bytes: object) -> str:
-    try:
-        n = float(num_bytes)
-    except (TypeError, ValueError):
-        return "-"
-    for unit in ["B", "KB", "MB", "GB"]:
-        if n < 1024 or unit == "GB":
-            if unit == "B":
-                return f"{int(n)} {unit}"
-            return f"{n:.1f} {unit}"
-        n /= 1024
-    return f"{n:.1f} GB"
-
-
-def _check_icon(value: str) -> str:
-    v = (value or "").lower()
-    if v == "passed":
-        return "✅ Passed"
-    if v == "failed":
-        return "❌ Failed"
-    return "⚪ Skipped"
-
-
-def _load_reports(client, bucket: str, reports_prefix: str) -> list[dict]:
-    return list_reports(client, bucket=bucket, reports_prefix=reports_prefix)
-
-
-def _render_metrics(reports: list[dict]) -> None:
+def _compute_stats(reports: list[dict]) -> dict[str, int]:
     total = len(reports)
-    valid = sum(1 for r in reports if r.get("status") == "Valid")
-    rejected = sum(1 for r in reports if r.get("status") == "Rejected")
-    alerts = rejected
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Files processed", total)
-    c2.metric("Valid", valid)
-    c3.metric("Rejected", rejected)
-    c4.metric("Alerts generated", alerts)
+    valid = sum(1 for r in reports if status_label(r.get("status")) == "Valid")
+    rejected = sum(1 for r in reports if status_label(r.get("status")) == "Rejected")
+    return {
+        "files_processed": total,
+        "valid": valid,
+        "rejected": rejected,
+        "alerts": rejected,
+    }
 
 
-def _render_report(report: dict) -> None:
-    status = report.get("status", "Processing")
-    st.markdown(_status_badge(status), unsafe_allow_html=True)
-    st.write("")
-
-    meta_cols = st.columns(3)
-    meta_cols[0].markdown(f"**File:** `{report.get('filename', '-')}`")
-    meta_cols[1].markdown(f"**Size:** {_fmt_size(report.get('size_bytes'))}")
-    meta_cols[2].markdown(f"**Processed:** {_fmt_time(report.get('processed_at'))}")
-
-    st.markdown("#### Validation checks")
-    checks = report.get("checks", {})
-    c1, c2, c3, c4 = st.columns(4)
-    c1.markdown("**File type**")
-    c1.write(_check_icon(checks.get("file_type", "Skipped")))
-    c2.markdown("**File size**")
-    c2.write(_check_icon(checks.get("file_size", "Skipped")))
-    c3.markdown("**File content**")
-    c3.write(_check_icon(checks.get("file_content", "Skipped")))
-    c4.markdown("**Required columns**")
-    c4.write(_check_icon(checks.get("required_columns", "Skipped")))
-
-    st.markdown("#### Issues")
-    issues = report.get("issues", [])
-    if issues:
-        for issue in issues:
-            st.error(issue)
-    else:
-        st.success("No issues found.")
-
-
-def _render_recent_uploads(reports: list[dict]) -> None:
-    if not reports:
-        st.info("No reports found yet. Upload a file to get started.")
-        return
-    rows = []
-    for r in reports:
-        rows.append(
-            {
-                "File": r.get("filename", "-"),
-                "Status": r.get("status", "-"),
-                "Processed (UTC)": _fmt_time(r.get("processed_at")),
-                "Size": _fmt_size(r.get("size_bytes")),
-                "Issues": len(r.get("issues", [])),
-            }
-        )
-    st.dataframe(rows, use_container_width=True, hide_index=True)
+def _load_reports_safe(client, bucket: str, reports_prefix: str) -> tuple[list[dict], str | None]:
+    try:
+        return list_reports(client, bucket=bucket, reports_prefix=reports_prefix), None
+    except Exception as exc:
+        return [], f"Could not load reports from S3. Check your AWS credentials, bucket name, and permissions. ({exc.__class__.__name__})"
 
 
 def main() -> None:
     st.set_page_config(page_title="FileSentry", page_icon="🛡️", layout="wide")
-    _inject_css()
+    st.markdown(get_app_css(), unsafe_allow_html=True)
 
-    st.title("FileSentry")
-    st.caption("Smart file monitor for S3 uploads with serverless validation and alerts.")
-
-    # Sidebar
     with st.sidebar:
-        st.header("FileSentry")
-        st.markdown("**Smart File Monitor**")
-        st.divider()
-        st.markdown("**Supported formats**")
-        st.markdown("- CSV (`.csv`)\n- JSON (`.json`)\n- Text (`.txt`)")
-        st.markdown("**Validation rules**")
-        st.markdown(
-            f"- Max size: **{settings.max_file_size_mb:g} MB**\n"
-            f"- Required CSV columns: `{', '.join(settings.required_columns)}`\n"
-            "- File must not be empty or whitespace-only\n"
-            "- Content must parse (UTF-8, CSV/JSON structure)"
-        )
-        st.divider()
-        st.markdown("**AWS configuration**")
-        st.markdown(f"- Region: `{settings.aws_region}`")
-        st.markdown(f"- Bucket: `{settings.s3_bucket or '(not set)'}`")
-        st.markdown(f"- Uploads prefix: `{settings.uploads_prefix}`")
-        st.markdown(f"- Reports prefix: `{settings.reports_prefix}`")
-        st.caption("Uses local AWS CLI credentials / default boto3 credential chain.")
+        st.markdown(render_sidebar(active="Upload"), unsafe_allow_html=True)
 
-    if not settings.s3_bucket:
-        st.error("S3_BUCKET is not configured. Set it in your .env file (see .env.example).")
-        st.stop()
+    st.markdown('<div class="fs-main">', unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div class="fs-page-header">
+          <div>
+            <h1 class="fs-page-title">File Monitoring</h1>
+            <p class="fs-page-subtitle">Upload and validate your files</p>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    # Create client once per run (boto3 clients are lightweight; cached by Streamlit resource)
-    @st.cache_resource(show_spinner=False)
-    def _client(region: str):
-        return get_s3_client(region)
+    # Upload section
+    st.markdown('<section id="upload" class="fs-section-anchor" aria-label="File Upload">', unsafe_allow_html=True)
+    st.markdown('<div class="fs-upload-wrap">', unsafe_allow_html=True)
+    uploaded = st.file_uploader(
+        "Upload file",
+        type=SUPPORTED_EXTENSIONS,
+        accept_multiple_files=False,
+        label_visibility="collapsed",
+        key="file_uploader",
+    )
+    st.markdown("</div>", unsafe_allow_html=True)
 
-    client = _client(settings.aws_region)
+    action_cols = st.columns([1, 1, 4])
+    with action_cols[0]:
+        upload_clicked = st.button("Upload and validate", type="primary", disabled=uploaded is None)
+    with action_cols[1]:
+        refresh_clicked = st.button("Refresh", type="secondary")
+    st.markdown("</section>", unsafe_allow_html=True)
 
-    # Session state for the last upload
+    # Session state
     if "last_upload_key" not in st.session_state:
         st.session_state["last_upload_key"] = None
     if "last_report" not in st.session_state:
         st.session_state["last_report"] = None
+    if "last_pending_filename" not in st.session_state:
+        st.session_state["last_pending_filename"] = None
+    if "processing_notice" not in st.session_state:
+        st.session_state["processing_notice"] = None
 
-    st.markdown("### Upload a file")
-    uploaded = st.file_uploader(
-        "Choose a CSV, JSON, or TXT file",
-        type=SUPPORTED_EXTENSIONS,
-        accept_multiple_files=False,
-    )
+    reports: list[dict] = []
+    load_error: str | None = None
+    client = None
 
-    col_upload, col_refresh = st.columns([1, 1])
-    with col_upload:
-        upload_clicked = st.button("Upload and validate", type="primary", disabled=uploaded is None)
-    with col_refresh:
-        refresh_clicked = st.button("Refresh reports")
+    if not settings.s3_bucket:
+        st.error("S3_BUCKET is not configured. Set it in your .env file (see .env.example).")
+        st.markdown(render_stat_cards(_compute_stats([])), unsafe_allow_html=True)
+        st.markdown(render_report_card(None, processing=False), unsafe_allow_html=True)
+        st.markdown(render_history_table([]), unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)
+        return
+
+    @st.cache_resource(show_spinner=False)
+    def _client(region: str):
+        return get_s3_client(region)
+
+    try:
+        client = _client(settings.aws_region)
+    except Exception as exc:
+        st.error(f"Could not initialize AWS S3 client. Check local AWS credentials/config. ({exc.__class__.__name__})")
+        st.markdown("</div>", unsafe_allow_html=True)
+        return
 
     if upload_clicked and uploaded is not None:
         content = uploaded.getvalue()
         upload_key = build_upload_key(uploaded.name, settings.uploads_prefix)
         report_key = get_report_key_for_upload(upload_key, settings.reports_prefix)
+        st.session_state["last_upload_key"] = upload_key
+        st.session_state["last_pending_filename"] = uploaded.name
+        st.session_state["last_report"] = None
+        st.session_state["processing_notice"] = None
 
-        with st.spinner("Uploading file to S3..."):
+        try:
             upload_file_to_s3(
                 client=client,
                 bucket=settings.s3_bucket,
@@ -237,57 +142,71 @@ def main() -> None:
                 content=content,
                 content_type=uploaded.type,
             )
+        except Exception as exc:
+            st.session_state["processing_notice"] = None
+            st.error(f"Upload to S3 failed. Check bucket permissions and network access. ({exc.__class__.__name__})")
+            st.markdown("</div>", unsafe_allow_html=True)
+            return
 
-        st.session_state["last_upload_key"] = upload_key
-        st.session_state["last_report"] = None
-
-        status_placeholder = st.empty()
-        status_placeholder.markdown(_status_badge("Processing") + "  Upload received. Waiting for validation report...", unsafe_allow_html=True)
-
+        # Processing state + polling
+        report_placeholder = st.empty()
+        report_placeholder.markdown(
+            render_report_card(None, processing=True, pending_filename=uploaded.name),
+            unsafe_allow_html=True,
+        )
         report = None
         deadline = time.time() + settings.poll_timeout_seconds
         while time.time() < deadline:
-            report = get_report(client, settings.s3_bucket, report_key)
+            try:
+                report = get_report(client, settings.s3_bucket, report_key)
+            except Exception as exc:
+                report_placeholder.empty()
+                st.error(f"Could not read validation report from S3. ({exc.__class__.__name__})")
+                st.markdown("</div>", unsafe_allow_html=True)
+                return
             if report is not None:
                 break
             time.sleep(settings.poll_interval_seconds)
 
         if report is None:
-            status_placeholder.markdown(
-                _status_badge("Processing")
-                + "  Still processing. The report was not ready yet. Click **Refresh reports** in a moment.",
+            st.session_state["processing_notice"] = "Still processing - press Refresh."
+            report_placeholder.markdown(
+                render_report_card(None, processing=True, pending_filename=uploaded.name),
                 unsafe_allow_html=True,
             )
         else:
-            status_placeholder.empty()
             st.session_state["last_report"] = report
-            st.markdown("### Latest result")
-            _render_report(report)
+            st.session_state["processing_notice"] = None
+            report_placeholder.markdown(render_report_card(report), unsafe_allow_html=True)
 
-    # Show last report if available (and not just rendered above)
-    elif st.session_state.get("last_report") is not None:
-        st.markdown("### Latest result")
-        _render_report(st.session_state["last_report"])
+    # Load reports (real)
+    with st.spinner("Loading reports from S3..."):
+        reports, load_error = _load_reports_safe(client, settings.s3_bucket, settings.reports_prefix)
+    if load_error:
+        st.error(load_error)
 
-    # Metrics and recent uploads (real data from S3)
-    st.markdown("### Overview")
-    try:
-        with st.spinner("Loading reports from S3..."):
-            reports = _load_reports(client, settings.s3_bucket, settings.reports_prefix)
-    except Exception as exc:
-        st.error(f"Could not load reports from S3: {exc}")
-        st.stop()
+    stats = _compute_stats(reports)
+    st.markdown(render_stat_cards(stats), unsafe_allow_html=True)
 
-    _render_metrics(reports)
+    # Latest report card (when not just rendered by upload flow)
+    if not (upload_clicked and uploaded is not None):
+        latest = st.session_state.get("last_report")
+        if latest is None and reports:
+            latest = reports[0]
+        if st.session_state.get("processing_notice") and latest is None:
+            st.warning(st.session_state["processing_notice"])
+            st.markdown(
+                render_report_card(None, processing=True, pending_filename=st.session_state.get("last_pending_filename")),
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(render_report_card(latest, processing=False), unsafe_allow_html=True)
 
-    header_left, header_right = st.columns([3, 1])
-    with header_left:
-        st.markdown("### Recent uploads")
-    with header_right:
-        if refresh_clicked:
-            st.rerun()
+    if refresh_clicked:
+        st.rerun()
 
-    _render_recent_uploads(reports)
+    st.markdown(render_history_table(reports), unsafe_allow_html=True)
+    st.markdown("</div>", unsafe_allow_html=True)
 
 
 if __name__ == "__main__":
