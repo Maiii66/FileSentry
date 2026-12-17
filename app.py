@@ -165,6 +165,7 @@ def main() -> None:
         if report is None:
             st.session_state["processing_notice"] = "Still processing - press Refresh."
         else:
+            report["_display_filename"] = uploaded.name
             st.session_state["last_report"] = report
             st.session_state["processing_notice"] = None
 

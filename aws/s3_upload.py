@@ -3,19 +3,29 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from typing import Any
 
 import boto3
 from botocore.exceptions import ClientError
 
+_SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]")
+
 
 def get_s3_client(region_name: str):
     return boto3.client("s3", region_name=region_name)
 
 
+def sanitize_filename(filename: str) -> str:
+    base_name = (filename or "unnamed").replace("\\", "/").split("/")[-1]
+    sanitized = _SAFE_FILENAME_RE.sub("_", base_name)
+    sanitized = sanitized.strip("._") or "unnamed"
+    return sanitized
+
+
 def build_upload_key(filename: str, uploads_prefix: str = "uploads/") -> str:
-    safe_name = (filename or "unnamed").replace("\\", "/").split("/")[-1]
+    safe_name = sanitize_filename(filename)
     timestamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     prefix = uploads_prefix if uploads_prefix.endswith("/") else f"{uploads_prefix}/"
     return f"{prefix}{timestamp}_{safe_name}"

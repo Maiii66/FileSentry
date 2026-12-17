@@ -362,7 +362,7 @@ def render_report_card(report: dict[str, Any] | None, processing: bool = False, 
 
     status = status_label(report.get("status"))
     is_processing = processing or _status_norm(report.get("status")) == "processing"
-    filename = display_filename(str(report.get("filename", "-")))
+    filename = display_filename(str(report.get("_display_filename") or report.get("filename", "-")))
     issues = report.get("issues", []) or []
     checks_html = "".join(_map_checks(report, processing=is_processing))
 
