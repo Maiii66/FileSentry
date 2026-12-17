@@ -228,7 +228,7 @@ def render_sidebar(active: str = "Upload") -> str:
   </div>
   <div class="fs-rules-row">
     <span class="fs-rules-label">Max size</span>
-    <span class="fs-rules-value">{esc(f"{settings.max_file_size_mb:g}")} MB</span>
+    <span class="fs-rules-value">{esc(format(settings.max_file_size_mb, 'g'))} MB</span>
   </div>
   <div class="fs-rules-divider">
     <span class="fs-rules-label">Required CSV columns</span>
