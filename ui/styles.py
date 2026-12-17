@@ -274,7 +274,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
   gap: 12px;
 }}
 .fs-stat-label {{
-  font-size: 15px;
+  font-size: 14px;
   line-height: 22px;
   font-weight: 600;
   color: var(--on-surface-variant);
@@ -517,6 +517,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
   list-style: none;
   padding: 0;
   margin: 0;
+  width: 100%;
 }}
 .fs-check-item {{
   display: flex;
@@ -529,8 +530,13 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
   font-size: 14px;
   line-height: 22px;
   color: var(--on-surface);
+  width: 100%;
+  box-sizing: border-box;
 }}
 .fs-check-item .material-symbols-outlined {{ font-size: 20px; flex-shrink: 0; }}
+.fs-check-text {{
+  white-space: nowrap;
+}}
 .fs-check-pass .material-symbols-outlined {{ color: var(--valid); }}
 .fs-check-fail {{
   background: var(--rejected-container);

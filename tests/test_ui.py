@@ -8,19 +8,58 @@ from ui.components import (
 )
 
 
-def _sample_report(filename: str = "orders.csv", status: str = "Rejected") -> dict:
+def _assert_no_codeblock_indentation(html: str) -> None:
+    lines = html.split("\n")
+    assert lines, "render output should not be empty"
+    assert all(line != "" for line in lines), "render output should not contain blank lines"
+    assert all(not line.startswith("    ") for line in lines), "render output should not contain 4-space-indented lines"
+
+
+def _rejected_report() -> dict:
     return {
-        "filename": filename,
-        "status": status,
+        "filename": "orders_2026.csv",
+        "status": "Rejected",
         "checks": {
             "file_type": "Passed",
             "file_size": "Passed",
             "file_content": "Passed",
-            "required_columns": "Failed" if status == "Rejected" else "Passed",
+            "required_columns": "Failed",
         },
-        "issues": ["Missing required columns: order_id, customer_id."] if status == "Rejected" else [],
+        "issues": ["Missing required columns: order_id, customer_id."],
         "size_bytes": 145408,
-        "processed_at": "2026-01-10T12:00:00Z",
+        "processed_at": "2026-04-04T12:00:00Z",
+    }
+
+
+def _valid_report() -> dict:
+    return {
+        "filename": "clean_orders.json",
+        "status": "Valid",
+        "checks": {
+            "file_type": "Passed",
+            "file_size": "Passed",
+            "file_content": "Passed",
+            "required_columns": "Passed",
+        },
+        "issues": [],
+        "size_bytes": 2048,
+        "processed_at": "2026-04-04T12:05:00Z",
+    }
+
+
+def _processing_report() -> dict:
+    return {
+        "filename": "incoming.csv",
+        "status": "Processing",
+        "checks": {
+            "file_type": "Passed",
+            "file_size": "Passed",
+            "file_content": "Pending",
+            "required_columns": "Pending",
+        },
+        "issues": [],
+        "size_bytes": 512,
+        "processed_at": "2026-04-04T12:10:00Z",
     }
 
 
@@ -30,6 +69,7 @@ def test_render_sidebar_returns_html():
     assert html.strip()
     assert "FileSentry" in html
     assert "Required CSV columns" in html
+    _assert_no_codeblock_indentation(html)
 
 
 def test_render_stat_cards_returns_html():
@@ -40,10 +80,12 @@ def test_render_stat_cards_returns_html():
     assert html.strip()
     assert "Files processed" in html
     assert "10" in html
+    _assert_no_codeblock_indentation(html)
 
 
 def test_render_report_card_rejected_returns_html_and_escapes_filename():
-    report = _sample_report(filename="<script>x</script>.csv", status="Rejected")
+    report = _rejected_report()
+    report["filename"] = "<script>x</script>.csv"
     report["issues"] = ["Missing required columns: <script>x</script>, order_id."]
     html = render_report_card(report)
     assert isinstance(html, str)
@@ -51,28 +93,32 @@ def test_render_report_card_rejected_returns_html_and_escapes_filename():
     assert "&lt;script&gt;x&lt;/script&gt;" in html
     assert "<script>x</script>" not in html
     assert "Rejected" in html
+    _assert_no_codeblock_indentation(html)
 
 
 def test_render_report_card_valid_returns_html():
-    html = render_report_card(_sample_report(filename="clean.json", status="Valid"))
+    html = render_report_card(_valid_report())
     assert isinstance(html, str)
     assert html.strip()
     assert "Valid" in html
     assert "No issues detected" in html
+    _assert_no_codeblock_indentation(html)
 
 
 def test_render_report_card_processing_returns_html():
-    html = render_report_card(None, processing=True, pending_filename="incoming.csv")
+    html = render_report_card(_processing_report(), processing=True)
     assert isinstance(html, str)
     assert html.strip()
     assert "Processing" in html
     assert "incoming.csv" in html
+    _assert_no_codeblock_indentation(html)
 
 
 def test_render_history_table_returns_html_and_escapes_filename():
     reports = [
-        _sample_report(filename="<script>x</script>.csv", status="Rejected"),
-        _sample_report(filename="ok.json", status="Valid"),
+        _rejected_report() | {"filename": "<script>x</script>.csv"},
+        _valid_report(),
+        _processing_report(),
     ]
     html = render_history_table(reports)
     assert isinstance(html, str)
@@ -80,3 +126,4 @@ def test_render_history_table_returns_html_and_escapes_filename():
     assert "&lt;script&gt;x&lt;/script&gt;" in html
     assert "<script>x</script>" not in html
     assert "Recent processing" in html
+    _assert_no_codeblock_indentation(html)
