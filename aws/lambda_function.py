@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import urllib.parse
 from datetime import datetime, timezone
 from typing import Any
@@ -74,9 +75,17 @@ def _build_error_report(filename: str, error: Exception) -> dict[str, Any]:
             "file_size": "Skipped",
             "file_content": "Failed",
             "required_columns": "Skipped",
+            "data_quality": "Skipped",
         },
         "issues": [f"Processing error: {error}"],
         "size_bytes": 0,
+        "summary": {
+            "rows": None,
+            "columns": None,
+            "column_names": [],
+            "extension": filename.rsplit(".", 1)[-1].lower() if "." in filename else "",
+            "size_bytes": 0,
+        },
         "processed_at": _utc_now_iso(),
     }
 
@@ -91,9 +100,20 @@ def _publish_sns_alert(topic_arn: str, report: dict[str, Any], bucket: str, key:
         issues = ["Validation failed."]
     issue_lines = "\n".join(f"- {issue}" for issue in issues)
     processed_at = report.get("processed_at") or report.get("timestamp") or _utc_now_iso()
+    summary = report.get("summary") or {}
+    optional_lines = []
+    if summary.get("rows") is not None:
+        optional_lines.append(f"Rows checked: {summary['rows']}")
+    data_quality = (report.get("checks") or {}).get("data_quality")
+    if data_quality is not None:
+        optional_lines.append(f"Data quality: {data_quality}")
+    optional_text = "\n".join(optional_lines)
+    if optional_text:
+        optional_text += "\n"
     message = (
         f"File: {filename}\n"
         f"Status: Rejected\n"
+        f"{optional_text}"
         f"Problems:\n"
         f"{issue_lines}\n"
         f"Time (UTC): {processed_at}\n"
@@ -119,6 +139,7 @@ def _process_record(record: dict[str, Any]) -> dict[str, Any]:
     filename = key.rsplit("/", 1)[-1]
     report_key = _report_key_for(key, reports_prefix)
 
+    processing_started = time.perf_counter()
     try:
         obj = s3_client.get_object(Bucket=bucket, Key=key)
         content = obj["Body"].read()
@@ -130,6 +151,19 @@ def _process_record(record: dict[str, Any]) -> dict[str, Any]:
         )
     except Exception as exc:
         report = _build_error_report(filename=filename, error=exc)
+
+    processing_ms = int((time.perf_counter() - processing_started) * 1000)
+    summary = report.setdefault(
+        "summary",
+        {
+            "rows": None,
+            "columns": None,
+            "column_names": [],
+            "extension": filename.rsplit(".", 1)[-1].lower() if "." in filename else "",
+            "size_bytes": report.get("size_bytes", 0),
+        },
+    )
+    summary["processing_ms"] = processing_ms
 
     # Always write the report, even on processing errors.
     s3_client.put_object(

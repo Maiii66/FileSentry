@@ -106,6 +106,58 @@ def test_render_report_card_valid_returns_html():
     _assert_no_codeblock_indentation(html)
 
 
+def test_render_report_card_supports_old_schema():
+    html = render_report_card(_valid_report())
+
+    assert "Data quality: -" in html
+    assert "<p class=\"fs-stat-value\">-</p>" in html
+    _assert_no_codeblock_indentation(html)
+
+
+def test_render_report_card_new_valid_schema_escapes_column_names():
+    report = _valid_report()
+    report["checks"]["data_quality"] = "Passed"
+    report["summary"] = {
+        "rows": 2,
+        "columns": 9,
+        "column_names": ["<script>"] + [f"column_{i}" for i in range(8)],
+        "extension": "json",
+        "size_bytes": 2048,
+        "processing_ms": 1250,
+    }
+
+    html = render_report_card(report)
+
+    assert "Data quality: No problems found" in html
+    assert "File summary" in html
+    assert "&lt;script&gt;" in html
+    assert "<script>" not in html
+    assert "1.2 s" in html
+    assert html.count('class="fs-chip"') == 8
+    _assert_no_codeblock_indentation(html)
+
+
+def test_render_report_card_new_rejected_schema():
+    report = _rejected_report()
+    report["checks"]["data_quality"] = "Failed"
+    report["summary"] = {
+        "rows": 3,
+        "columns": 4,
+        "column_names": ["order_id", "customer_id", "product_id", "order_date"],
+        "extension": "csv",
+        "size_bytes": 64,
+        "processing_ms": 42,
+    }
+
+    html = render_report_card(report)
+
+    assert "Data quality: Problems found" in html
+    assert "Rows" in html
+    assert "Columns" in html
+    assert "42 ms" in html
+    _assert_no_codeblock_indentation(html)
+
+
 def test_render_report_card_processing_returns_html():
     html = render_report_card(_processing_report(), processing=True)
     assert isinstance(html, str)

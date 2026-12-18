@@ -1,0 +1,7 @@
+order_id,customer_id,product_id,order_date
+2001,C001,P100,tomorrow
+2002,C002,P200,not-a-date
+2003,C003,P300,2026/99/99
+2004,C004,P400,2026-13-01
+2005,C005,P500,January 1
+2006,C006,P600,soon

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import time
 from datetime import datetime, timezone
 
@@ -17,6 +18,7 @@ from aws.s3_upload import (
 )
 from config import settings
 from ui.components import (
+    display_filename,
     format_size_compact,
     relative_time,
     render_history_table,
@@ -85,11 +87,13 @@ def main() -> None:
     )
     st.markdown("</div>", unsafe_allow_html=True)
 
-    action_cols = st.columns([1, 1, 4])
+    action_cols = st.columns([1, 1, 2])
     with action_cols[0]:
         upload_clicked = st.button("Upload and validate", type="primary", disabled=uploaded is None)
     with action_cols[1]:
         refresh_clicked = st.button("Refresh", type="secondary")
+    with action_cols[2]:
+        st.caption(f"Last updated: {datetime.now(timezone.utc).strftime('%H:%M:%S')} UTC")
     st.markdown("</section>", unsafe_allow_html=True)
 
     # Session state
@@ -192,6 +196,19 @@ def main() -> None:
             st.markdown(render_report_card(latest, processing=False), unsafe_allow_html=True)
     else:
         st.markdown(render_report_card(latest, processing=False), unsafe_allow_html=True)
+
+    if latest is not None and status_label(latest.get("status")) in {"Valid", "Rejected"}:
+        original_filename = display_filename(str(latest.get("filename") or "report"))
+        download_report = {
+            key: value for key, value in latest.items() if key != "_display_filename"
+        }
+        st.download_button(
+            "Download report (JSON)",
+            data=json.dumps(download_report, indent=2, ensure_ascii=False),
+            file_name=f"{original_filename}_report.json",
+            mime="application/json",
+            key="download_validation_report",
+        )
 
     if refresh_clicked:
         st.rerun()

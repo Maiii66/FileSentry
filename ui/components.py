@@ -331,7 +331,63 @@ def _map_checks(report: dict[str, Any], processing: bool = False) -> list[str]:
         label = "Pending" if processing else "Pending"
         rows.append(_check_row_html("Required columns", label, "warn" if processing else "skip", "schedule", spinning=False))
 
+    dq = _status_norm(checks.get("data_quality"))
+    if dq == "passed":
+        rows.append(_check_row("Data quality", "No problems found", "pass", "check_circle"))
+    elif dq == "failed":
+        rows.append(_check_row("Data quality", "Problems found", "fail", "cancel"))
+    elif dq == "skipped":
+        rows.append(_check_row("Data quality", "Not applicable", "skip", "remove_circle"))
+    else:
+        rows.append(_check_row("Data quality", "-", "skip", "remove_circle"))
+
     return rows
+
+
+def _processing_time_label(value: Any) -> str:
+    try:
+        milliseconds = float(value)
+    except (TypeError, ValueError):
+        return "-"
+    if milliseconds < 0:
+        return "-"
+    if milliseconds < 1000:
+        return f"{int(milliseconds)} ms"
+    return f"{milliseconds / 1000:.1f} s"
+
+
+def _file_summary_html(report: dict[str, Any]) -> str:
+    summary = report.get("summary") or {}
+    if not isinstance(summary, dict):
+        summary = {}
+    rows = summary.get("rows")
+    columns = summary.get("columns")
+    size = format_size_compact(summary.get("size_bytes", report.get("size_bytes")))
+    processed = _processing_time_label(summary.get("processing_ms"))
+    stats = [
+        ("Rows", "-" if rows is None else rows),
+        ("Columns", "-" if columns is None else columns),
+        ("Size", size),
+        ("Processed in", processed),
+    ]
+    stat_html = "".join(
+        f'<article class="fs-stat-card"><h3 class="fs-stat-label">{esc(label)}</h3>'
+        f'<p class="fs-stat-value">{esc(value)}</p></article>'
+        for label, value in stats
+    )
+    column_names = summary.get("column_names")
+    if not isinstance(column_names, (list, tuple)):
+        column_names = []
+    chips = "".join(
+        f'<code class="fs-chip">{esc(name)}</code>' for name in column_names[:8]
+    )
+    columns_html = f'<div class="fs-chip-wrap">{chips}</div>' if chips else ""
+    return (
+        '<section class="fs-card fs-card-pad" aria-label="File summary">'
+        '<h3 class="fs-section-title">File summary</h3>'
+        f'<div class="fs-stats-grid">{stat_html}</div>'
+        f"{columns_html}</section>"
+    )
 
 
 def render_report_card(report: dict[str, Any] | None, processing: bool = False, pending_filename: str | None = None) -> str:
@@ -441,6 +497,7 @@ def render_report_card(report: dict[str, Any] | None, processing: bool = False, 
       </div>
       {right_panel}
     </div>
+    {_file_summary_html(report) if not is_processing else ""}
   </article>
 </section>""")
 
