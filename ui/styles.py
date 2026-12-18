@@ -214,7 +214,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
   padding-top: 32px;
 }}
 .fs-page-header {{
@@ -254,6 +254,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 24px;
+  margin-top: 24px;
 }}
 .fs-stat-card {{
   background: var(--surface-container);
@@ -274,9 +275,9 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
   gap: 12px;
 }}
 .fs-stat-label {{
-  font-size: 15px;
-  line-height: 22px;
-  font-weight: 600;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
   color: var(--on-surface-variant);
   margin: 0;
 }}
@@ -517,6 +518,7 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
   list-style: none;
   padding: 0;
   margin: 0;
+  width: 100%;
 }}
 .fs-check-item {{
   display: flex;
@@ -529,8 +531,13 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
   font-size: 14px;
   line-height: 22px;
   color: var(--on-surface);
+  width: 100%;
+  box-sizing: border-box;
 }}
 .fs-check-item .material-symbols-outlined {{ font-size: 20px; flex-shrink: 0; }}
+.fs-check-text {{
+  white-space: nowrap;
+}}
 .fs-check-pass .material-symbols-outlined {{ color: var(--valid); }}
 .fs-check-fail {{
   background: var(--rejected-container);
@@ -725,6 +732,10 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
   margin-bottom: 6px;
 }}
 .fs-section-anchor {{ scroll-margin-top: 16px; }}
+#reports.fs-section-anchor,
+#history.fs-section-anchor {{
+  margin-top: 24px;
+}}
 .fs-muted {{ color: var(--on-surface-variant); }}
 .material-symbols-outlined {{
   font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;

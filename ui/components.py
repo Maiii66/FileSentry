@@ -9,9 +9,31 @@ from typing import Any
 
 from config import settings
 
+_UPLOAD_TS_PREFIX_RE = re.compile(r"^\d{8}-\d{6}_")
+
+
+def display_filename(name: str) -> str:
+    raw = "" if name is None else str(name)
+    return _UPLOAD_TS_PREFIX_RE.sub("", raw, count=1)
+
 
 def esc(value: Any) -> str:
     return html.escape("" if value is None else str(value), quote=True)
+
+
+def html_block(s: str) -> str:
+    """Normalize HTML for Streamlit markdown rendering.
+
+    Strips leading whitespace from each line and removes blank lines so Markdown
+    does not interpret indented HTML as a code block.
+    """
+    lines = []
+    for line in str(s).replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        stripped = line.lstrip()
+        if stripped == "":
+            continue
+        lines.append(stripped)
+    return "\n".join(lines)
 
 
 def _parse_dt(value: Any) -> datetime | None:
@@ -147,7 +169,7 @@ def _check_row(label: str, value: str, state: str, icon: str) -> str:
     return f"""
     <li class="fs-check-item {state_cls}">
       <span class="material-symbols-outlined {'fs-filled' if state in {'pass','fail'} else ''}" aria-hidden="true">{esc(icon)}</span>
-      <span>{esc(label)}: {esc(value)}</span>
+      <span class="fs-check-text">{esc(label)}: {esc(value)}</span>
     </li>"""
 
 
@@ -166,7 +188,7 @@ def _check_row_html(label: str, value_html: str, state: str, icon: str, spinning
     return f"""
     <li class="fs-check-item {state_cls}">
       {icon_html}
-      <span>{esc(label)}: {value_html}</span>
+      <span class="fs-check-text">{esc(label)}: {value_html}</span>
     </li>"""
 
 
@@ -204,7 +226,7 @@ def render_sidebar(active: str = "Upload") -> str:
             f"<span>{esc(label)}</span></a>"
         )
 
-    return f"""
+    return html_block(f"""
 <div class="fs-sidebar-brand">
   <div class="fs-brand-row">
     <div class="fs-brand-icon">
@@ -235,7 +257,7 @@ def render_sidebar(active: str = "Upload") -> str:
     <div class="fs-chip-wrap">{chips}</div>
   </div>
 </div>
-"""
+""")
 
 
 def render_stat_cards(stats: dict[str, int]) -> str:
@@ -260,7 +282,7 @@ def render_stat_cards(stats: dict[str, int]) -> str:
 </article>"""
         )
     parts.append("</section>")
-    return "".join(parts)
+    return html_block("".join(parts))
 
 
 def _map_checks(report: dict[str, Any], processing: bool = False) -> list[str]:
@@ -295,7 +317,7 @@ def _map_checks(report: dict[str, Any], processing: bool = False) -> list[str]:
         rows.append(_check_row("File content", "Unreadable or empty", "fail", "cancel"))
     else:
         label = "Scanning..." if processing else "Pending"
-        rows.append(_check_row_html("File content", esc(label), "warn", "schedule", spinning=processing))
+        rows.append(_check_row_html("File content", label, "warn", "schedule", spinning=processing))
 
     # Required columns
     rc = _status_norm(checks.get("required_columns"))
@@ -307,14 +329,14 @@ def _map_checks(report: dict[str, Any], processing: bool = False) -> list[str]:
         rows.append(_check_row("Required columns", "Not applicable", "skip", "remove_circle"))
     else:
         label = "Pending" if processing else "Pending"
-        rows.append(_check_row_html("Required columns", esc(label), "warn" if processing else "skip", "schedule", spinning=False))
+        rows.append(_check_row_html("Required columns", label, "warn" if processing else "skip", "schedule", spinning=False))
 
     return rows
 
 
 def render_report_card(report: dict[str, Any] | None, processing: bool = False, pending_filename: str | None = None) -> str:
     if report is None and not processing:
-        return """
+        return html_block("""
 <section id="reports" class="fs-section-anchor" aria-label="Latest validation report">
   <article class="fs-report-card">
     <div class="fs-empty">
@@ -322,7 +344,7 @@ def render_report_card(report: dict[str, Any] | None, processing: bool = False, 
       <div>Upload a file to see validation results here.</div>
     </div>
   </article>
-</section>"""
+</section>""")
 
     if report is None:
         report = {
@@ -340,7 +362,7 @@ def render_report_card(report: dict[str, Any] | None, processing: bool = False, 
 
     status = status_label(report.get("status"))
     is_processing = processing or _status_norm(report.get("status")) == "processing"
-    filename = str(report.get("filename", "-"))
+    filename = display_filename(str(report.get("_display_filename") or report.get("filename", "-")))
     issues = report.get("issues", []) or []
     checks_html = "".join(_map_checks(report, processing=is_processing))
 
@@ -397,7 +419,7 @@ def render_report_card(report: dict[str, Any] | None, processing: bool = False, 
           </div>
         </div>"""
 
-    return f"""
+    return html_block(f"""
 <section id="reports" class="fs-section-anchor" aria-label="Latest validation report">
   <article class="fs-report-card">
     <header class="fs-report-header">
@@ -420,7 +442,7 @@ def render_report_card(report: dict[str, Any] | None, processing: bool = False, 
       {right_panel}
     </div>
   </article>
-</section>"""
+</section>""")
 
 
 def render_history_table(reports: list[dict[str, Any]], pending_uploads: list[dict[str, Any]] | None = None) -> str:
@@ -431,7 +453,7 @@ def render_history_table(reports: list[dict[str, Any]], pending_uploads: list[di
         name = str(r.get("filename", "-"))
         seen_names.add(name)
         rows.append({
-            "filename": name,
+            "filename": display_filename(name),
             "status": status_label(r.get("status")),
             "time": r.get("processed_at"),
             "size": r.get("size_bytes"),
@@ -444,7 +466,7 @@ def render_history_table(reports: list[dict[str, Any]], pending_uploads: list[di
         if name in seen_names:
             continue
         rows.append({
-            "filename": name,
+            "filename": display_filename(name),
             "status": "Processing",
             "time": p.get("uploaded_at"),
             "size": p.get("size_bytes"),
@@ -474,7 +496,7 @@ def render_history_table(reports: list[dict[str, Any]], pending_uploads: list[di
             )
         body = "".join(body_parts)
 
-    return f"""
+    return html_block(f"""
 <section id="history" class="fs-section-anchor" aria-label="Recent processing">
   <article class="fs-card fs-card-pad" style="display:flex;flex-direction:column;gap:16px;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
@@ -495,4 +517,4 @@ def render_history_table(reports: list[dict[str, Any]], pending_uploads: list[di
       </table>
     </div>
   </article>
-</section>"""
+</section>""")

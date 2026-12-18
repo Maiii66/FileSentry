@@ -148,38 +148,28 @@ def main() -> None:
             st.markdown("</div>", unsafe_allow_html=True)
             return
 
-        # Processing state + polling
-        report_placeholder = st.empty()
-        report_placeholder.markdown(
-            render_report_card(None, processing=True, pending_filename=uploaded.name),
-            unsafe_allow_html=True,
-        )
-        report = None
-        deadline = time.time() + settings.poll_timeout_seconds
-        while time.time() < deadline:
-            try:
-                report = get_report(client, settings.s3_bucket, report_key)
-            except Exception as exc:
-                report_placeholder.empty()
-                st.error(f"Could not read validation report from S3. ({exc.__class__.__name__})")
-                st.markdown("</div>", unsafe_allow_html=True)
-                return
-            if report is not None:
-                break
-            time.sleep(settings.poll_interval_seconds)
+        with st.spinner("Validating file..."):
+            report = None
+            deadline = time.time() + settings.poll_timeout_seconds
+            while time.time() < deadline:
+                try:
+                    report = get_report(client, settings.s3_bucket, report_key)
+                except Exception as exc:
+                    st.error(f"Could not read validation report from S3. ({exc.__class__.__name__})")
+                    st.markdown("</div>", unsafe_allow_html=True)
+                    return
+                if report is not None:
+                    break
+                time.sleep(settings.poll_interval_seconds)
 
         if report is None:
             st.session_state["processing_notice"] = "Still processing - press Refresh."
-            report_placeholder.markdown(
-                render_report_card(None, processing=True, pending_filename=uploaded.name),
-                unsafe_allow_html=True,
-            )
         else:
+            report["_display_filename"] = uploaded.name
             st.session_state["last_report"] = report
             st.session_state["processing_notice"] = None
-            report_placeholder.markdown(render_report_card(report), unsafe_allow_html=True)
 
-    # Load reports (real)
+    # Load reports (real) after upload/poll so stats reflect latest result.
     with st.spinner("Loading reports from S3..."):
         reports, load_error = _load_reports_safe(client, settings.s3_bucket, settings.reports_prefix)
     if load_error:
@@ -188,12 +178,11 @@ def main() -> None:
     stats = _compute_stats(reports)
     st.markdown(render_stat_cards(stats), unsafe_allow_html=True)
 
-    # Latest report card (when not just rendered by upload flow)
-    if not (upload_clicked and uploaded is not None):
-        latest = st.session_state.get("last_report")
-        if latest is None and reports:
-            latest = reports[0]
-        if st.session_state.get("processing_notice") and latest is None:
+    latest = st.session_state.get("last_report")
+    if latest is None and reports:
+        latest = reports[0]
+    if st.session_state.get("processing_notice") and (latest is None or st.session_state.get("last_pending_filename") == (latest or {}).get("filename")):
+        if latest is None:
             st.warning(st.session_state["processing_notice"])
             st.markdown(
                 render_report_card(None, processing=True, pending_filename=st.session_state.get("last_pending_filename")),
@@ -201,6 +190,8 @@ def main() -> None:
             )
         else:
             st.markdown(render_report_card(latest, processing=False), unsafe_allow_html=True)
+    else:
+        st.markdown(render_report_card(latest, processing=False), unsafe_allow_html=True)
 
     if refresh_clicked:
         st.rerun()
