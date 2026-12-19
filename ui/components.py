@@ -209,11 +209,11 @@ def _issue_html(issue: str, required_columns: list[str]) -> str:
 
 
 def render_sidebar(active: str = "Upload") -> str:
-    cols = settings.required_columns
-    chips = "".join(f'<code class="fs-chip">{esc(col)}</code>' for col in cols)
+    cols = ", ".join(settings.required_columns)
+    formats = ", ".join(ext.upper() for ext in settings.supported_extensions)
     nav_items = [
-        ("Upload", "cloud_upload", "#upload"),
-        ("Reports", "assignment", "#reports"),
+        ("Upload", "upload_file", "#upload"),
+        ("Reports", "description", "#reports"),
         ("History", "history", "#history"),
     ]
     nav_html = []
@@ -229,56 +229,53 @@ def render_sidebar(active: str = "Upload") -> str:
     return html_block(f"""
 <div class="fs-sidebar-brand">
   <div class="fs-brand-row">
-    <div class="fs-brand-icon">
-      <span class="material-symbols-outlined fs-filled" style="color:#2F80ED;font-size:20px;" aria-hidden="true">shield</span>
-    </div>
+    <span class="material-symbols-outlined" aria-hidden="true">shield</span>
     <span class="fs-brand-name">FileSentry</span>
   </div>
-  <div class="fs-brand-tagline">Upload. Validate. Detect. Notify.</div>
 </div>
 <nav class="fs-nav" aria-label="Primary Navigation">
   {''.join(nav_html)}
 </nav>
-<div class="fs-rules-box">
-  <div class="fs-rules-title">
-    <span class="material-symbols-outlined" aria-hidden="true">info</span>
-    <span>Validation Rules</span>
-  </div>
+<div class="fs-rules">
+  <div class="fs-rules-title">Validation rules</div>
   <div class="fs-rules-row">
     <span class="fs-rules-label">Formats</span>
-    <span class="fs-rules-value">CSV, JSON, TXT</span>
+    <span class="fs-rules-value">{esc(formats)}</span>
   </div>
   <div class="fs-rules-row">
     <span class="fs-rules-label">Max size</span>
     <span class="fs-rules-value">{esc(format(settings.max_file_size_mb, 'g'))} MB</span>
   </div>
-  <div class="fs-rules-divider">
-    <span class="fs-rules-label">Required CSV columns</span>
-    <div class="fs-chip-wrap">{chips}</div>
+  <div class="fs-rules-columns">
+    <span class="fs-rules-label">Required columns</span>
+    <span class="fs-rules-mono">{esc(cols)}</span>
+    <span class="fs-sr-only">Required CSV columns</span>
   </div>
 </div>
+<div class="fs-sidebar-footer">FileSentry v1.0</div>
 """)
 
 
 def render_stat_cards(stats: dict[str, int]) -> str:
+    total = int(stats.get("files_processed", 0))
+    valid = int(stats.get("valid", 0))
+    rejected = int(stats.get("rejected", 0))
+    pass_rate = f"{round(valid * 100 / total)}%" if total else "-"
+    failed_rate = f"{round(rejected * 100 / total)}%" if total else "-"
     cards = [
-        ("Files processed", stats.get("files_processed", 0), "folder_open", "fs-icon-blue"),
-        ("Valid files", stats.get("valid", 0), "check_circle", "fs-icon-green"),
-        ("Rejected files", stats.get("rejected", 0), "cancel", "fs-icon-red"),
-        ("Alerts generated", stats.get("alerts", 0), "notifications_active", "fs-icon-amber"),
+        ("Files processed", total, "All time"),
+        ("Valid files", valid, f"{pass_rate} pass rate"),
+        ("Rejected files", rejected, f"{failed_rate} failed checks"),
+        ("Alerts generated", int(stats.get("alerts", rejected)), "One per rejected file"),
     ]
-    parts = ['<section aria-label="Monitoring Summary" class="fs-stats-grid">']
-    for label, value, icon, icon_cls in cards:
+    parts = ['<section aria-label="Summary Metrics" class="fs-stats-grid">']
+    for label, value, caption in cards:
         parts.append(
             f"""
-<article class="fs-stat-card">
-  <div class="fs-stat-head">
+<article class="fs-stat-item">
     <h3 class="fs-stat-label">{esc(label)}</h3>
-    <div class="fs-stat-icon {icon_cls}">
-      <span class="material-symbols-outlined {'fs-filled' if icon in {'check_circle','cancel','notifications_active'} else ''}" aria-hidden="true">{icon}</span>
-    </div>
-  </div>
   <p class="fs-stat-value">{int(value)}</p>
+  <p class="fs-stat-caption">{esc(caption)}</p>
 </article>"""
         )
     parts.append("</section>")

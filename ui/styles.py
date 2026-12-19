@@ -13,31 +13,31 @@ def get_app_css() -> str:
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200');
 
 :root {{
-  --icy-bg: #F4F8FC;
+  --icy-bg: #F7F9FC;
   --deep-navy: #0F2A43;
   --accent-blue: #2F80ED;
-  --accent-blue-soft: #EAF2FD;
-  --primary: #005CBA;
+  --accent-blue-soft: #EFF6FF;
+  --primary: #1565D8;
   --on-primary: #FFFFFF;
-  --surface: #F4F8FC;
+  --surface: #F7F9FC;
   --on-surface: #0F2A43;
   --surface-container: #FFFFFF;
-  --surface-container-low: #E9F1FF;
-  --on-surface-variant: #48607C;
-  --outline: #7A93B1;
-  --outline-variant: #D0E4FF;
+  --surface-container-low: #F1F5F9;
+  --on-surface-variant: #5B6B7C;
+  --outline: #CBD5E1;
+  --outline-variant: #E3EAF3;
   --valid: #27AE60;
-  --valid-container: #E8F8EF;
-  --on-valid-container: #005228;
+  --valid-container: #ECFDF5;
+  --on-valid-container: #14532D;
   --rejected: #EB5757;
-  --rejected-container: #FFEDEB;
-  --on-rejected-container: #8E101C;
+  --rejected-container: #FEF2F2;
+  --on-rejected-container: #7F1D1D;
   --processing: #F2C94C;
-  --processing-container: #FFEFCD;
-  --on-processing-container: #584400;
-  --shadow: 0 4px 20px -2px rgba(15, 42, 67, 0.05);
-  --radius-lg: 16px;
-  --radius-md: 12px;
+  --processing-container: #FEFCE8;
+  --on-processing-container: #713F12;
+  --shadow: none;
+  --radius-lg: 8px;
+  --radius-md: 8px;
   --radius: 8px;
   --radius-sm: 6px;
 }}
@@ -53,8 +53,8 @@ header[data-testid="stHeader"], footer, #MainMenu {{
   display: none !important;
 }}
 div.block-container {{
-  max-width: 1460px;
-  padding: 0 32px 40px 32px;
+  max-width: 1184px;
+  padding: 24px 32px 40px 32px;
 }}
 [data-testid="stAppViewContainer"] > .main {{
   background: var(--icy-bg);
@@ -62,71 +62,55 @@ div.block-container {{
 
 /* Sidebar */
 section[data-testid="stSidebar"] {{
-  width: 260px !important;
-  min-width: 260px !important;
+  width: 240px !important;
+  min-width: 240px !important;
   background: #FFFFFF;
   border-right: 1px solid var(--outline-variant);
 }}
 section[data-testid="stSidebar"] > div {{
-  width: 260px;
-  padding-top: 24px;
+  width: 240px;
+  padding-top: 20px;
 }}
 section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
-  padding: 0 24px 24px 24px;
+  padding: 0 20px 20px 20px;
 }}
 .fs-sidebar-brand {{
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 32px;
+  margin-bottom: 28px;
 }}
 .fs-brand-row {{
   display: flex;
   align-items: center;
-  gap: 8px;
-}}
-.fs-brand-icon {{
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: var(--accent-blue-soft);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+  gap: 10px;
 }}
 .fs-brand-name {{
-  font-size: 18px;
-  line-height: 26px;
+  font-size: 16px;
+  line-height: 24px;
   font-weight: 600;
-  letter-spacing: -0.2px;
   color: var(--on-surface);
 }}
-.fs-brand-tagline {{
-  padding-left: 44px;
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: 0.2px;
-  color: var(--on-surface-variant);
+.fs-sidebar-brand .material-symbols-outlined {{
+  font-size: 20px;
+  color: var(--on-surface);
 }}
 .fs-nav {{
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-bottom: 24px;
+  gap: 2px;
+  margin-bottom: 28px;
 }}
 .fs-nav a {{
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 8px;
+  gap: 10px;
+  padding: 8px 12px;
+  border-left: 2px solid transparent;
+  border-radius: 4px;
   text-decoration: none !important;
   font-size: 14px;
   line-height: 20px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--on-surface-variant);
-  transition: background-color 150ms ease-out, color 150ms ease-out;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
 }}
 .fs-nav a:hover {{
   background: var(--surface);
@@ -134,7 +118,8 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
 }}
 .fs-nav a.active {{
   background: var(--accent-blue-soft);
-  color: var(--primary);
+  color: var(--on-surface);
+  border-left-color: var(--accent-blue);
 }}
 .fs-nav .material-symbols-outlined {{
   font-size: 18px;
@@ -143,35 +128,26 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
 .fs-nav a.active .material-symbols-outlined {{
   color: var(--accent-blue);
 }}
-.fs-rules-box {{
-  background: var(--surface);
-  border: 1px solid var(--outline-variant);
-  border-radius: 12px;
-  padding: 16px;
+.fs-rules {{
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-top: 8px;
+  gap: 8px;
+  margin-top: 24px;
 }}
 .fs-rules-title {{
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  margin-bottom: 4px;
   font-size: 12px;
   line-height: 16px;
   font-weight: 600;
-  letter-spacing: 0.2px;
-  color: var(--on-surface);
-}}
-.fs-rules-title .material-symbols-outlined {{
-  color: var(--accent-blue);
-  font-size: 18px;
+  letter-spacing: 0.48px;
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
 }}
 .fs-rules-row {{
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  align-items: center;
+  align-items: baseline;
 }}
 .fs-rules-label {{
   font-size: 13px;
@@ -179,71 +155,84 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
   color: var(--on-surface-variant);
 }}
 .fs-rules-value {{
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 600;
-  color: var(--on-surface);
-}}
-.fs-rules-divider {{
-  border-top: 1px solid var(--outline-variant);
-  padding-top: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}}
-.fs-chip-wrap {{
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}}
-.fs-chip {{
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: #FFFFFF;
-  border: 1px solid var(--outline-variant);
-  font-family: 'Source Code Pro', monospace;
   font-size: 13px;
   line-height: 18px;
   font-weight: 500;
   color: var(--on-surface);
 }}
+.fs-rules-columns {{
+  border-top: 1px solid var(--outline-variant);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}}
+.fs-rules-mono {{
+  font-family: 'Source Code Pro', monospace;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--on-surface);
+  overflow-wrap: anywhere;
+}}
+.fs-sidebar-footer {{
+  margin-top: 36px;
+  padding-top: 14px;
+  border-top: 1px solid var(--outline-variant);
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+}}
+.fs-sr-only {{
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}}
 
 /* Main layout */
 .fs-main {{
-  max-width: 1200px;
+  max-width: 1120px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 24px;
-  padding-top: 32px;
+  padding-top: 8px;
 }}
 .fs-page-header {{
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+  flex-direction: column;
+  gap: 2px;
 }}
 .fs-page-title {{
   font-size: 24px;
   line-height: 32px;
-  font-weight: 700;
-  letter-spacing: -0.3px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
   color: var(--on-surface);
   margin: 0;
 }}
 .fs-page-subtitle {{
-  font-size: 14px;
-  line-height: 22px;
+  font-size: 13px;
+  line-height: 18px;
   color: var(--on-surface-variant);
   margin: 4px 0 0 0;
+}}
+.fs-last-updated {{
+  color: var(--on-surface-variant);
+  font-size: 13px;
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+  padding-top: 8px;
 }}
 
 /* Cards */
 .fs-card {{
   background: var(--surface-container);
   border: 1px solid var(--outline-variant);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
+  border-radius: 8px;
 }}
 .fs-card-pad {{
   padding: 24px;
@@ -253,137 +242,125 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
 .fs-stats-grid {{
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 24px;
-  margin-top: 24px;
-}}
-.fs-stat-card {{
+  gap: 0;
+  margin-top: 0;
   background: var(--surface-container);
   border: 1px solid var(--outline-variant);
-  border-radius: 16px;
-  box-shadow: var(--shadow);
-  padding: 24px;
+  border-radius: 8px;
+  overflow: hidden;
+}}
+.fs-stat-item {{
+  padding: 20px 24px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 132px;
+  gap: 4px;
+  min-width: 0;
 }}
-.fs-stat-head {{
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+.fs-stat-item + .fs-stat-item {{
+  border-left: 1px solid var(--outline-variant);
 }}
 .fs-stat-label {{
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 12px;
+  line-height: 16px;
   font-weight: 500;
+  letter-spacing: 0.48px;
+  text-transform: uppercase;
   color: var(--on-surface-variant);
   margin: 0;
 }}
-.fs-stat-icon {{
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}}
-.fs-stat-icon .material-symbols-outlined {{ font-size: 20px; }}
-.fs-icon-blue {{ background: var(--accent-blue-soft); color: var(--accent-blue); }}
-.fs-icon-green {{ background: var(--valid-container); color: var(--valid); }}
-.fs-icon-red {{ background: var(--rejected-container); color: var(--rejected); }}
-.fs-icon-amber {{ background: var(--processing-container); color: var(--on-processing-container); }}
 .fs-stat-value {{
-  font-size: 28px;
-  line-height: 36px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 600;
+  letter-spacing: -0.6px;
   color: var(--on-surface);
   margin: 0;
+  font-variant-numeric: tabular-nums;
+}}
+.fs-stat-caption {{
+  margin: 0;
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
 }}
 
 /* Upload area */
 .fs-upload-wrap .fs-upload-hint {{
-  margin: -8px 0 12px 0;
-  text-align: center;
+  margin: 4px 0 8px 0;
   color: var(--on-surface-variant);
   font-size: 13px;
+  line-height: 18px;
 }}
 [data-testid="stFileUploader"] {{
   background: #FFFFFF;
-  border: 2px dashed var(--accent-blue);
-  border-radius: 16px;
-  padding: 24px 24px 8px 24px;
-  box-shadow: 0 4px 20px -2px rgba(15,42,67,0.04);
+  border: 1px dashed var(--outline);
+  border-radius: 8px;
+  padding: 16px 20px;
+  box-shadow: none;
 }}
 [data-testid="stFileUploader"]:hover {{
-  background: rgba(234, 242, 253, 0.4);
+  border-color: var(--accent-blue);
+  background: #FFFFFF;
 }}
 [data-testid="stFileUploader"] > label {{
   display: none !important;
 }}
 [data-testid="stFileUploader"] section {{
-  padding: 8px 0 0 0;
+  padding: 0;
 }}
 [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"] {{
   background: transparent;
   padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }}
 [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"] > div > span {{
   display: none !important;
 }}
 [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"] > div::before {{
-  content: "Drag and drop or Browse";
+  content: "Drop a file here or browse";
   display: block;
-  font-size: 18px;
-  line-height: 26px;
+  font-size: 16px;
+  line-height: 24px;
   font-weight: 600;
-  letter-spacing: -0.2px;
   color: var(--on-surface);
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }}
 [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"] > div::after {{
-  content: "CSV, JSON or TXT · Up to {max_mb} MB";
+  content: "CSV, JSON or TXT, up to {max_mb} MB";
   display: block;
   font-size: 13px;
-  line-height: 20px;
+  line-height: 18px;
   color: var(--on-surface-variant);
 }}
 [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzoneInstructions"] {{
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
+  align-items: flex-start;
+  text-align: left;
 }}
 [data-testid="stFileUploader"] [data-testid="stFileUploaderDropzone"]::before {{
   content: "cloud_upload";
   font-family: 'Material Symbols Outlined';
-  font-size: 34px;
+  font-size: 24px;
   line-height: 1;
-  color: var(--accent-blue);
-  background: var(--accent-blue-soft);
-  width: 56px;
-  height: 56px;
-  border-radius: 9999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 4px auto 8px auto;
+  color: var(--on-surface-variant);
+  width: 32px;
+  margin-right: 12px;
 }}
 [data-testid="stFileUploader"] [data-testid="stBaseButton-secondary"] {{
-  background: var(--primary);
-  color: #FFFFFF;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  padding: 0.55rem 1.2rem;
+  background: #FFFFFF;
+  color: var(--on-surface);
+  border: 1px solid var(--outline-variant);
+  border-radius: 6px;
+  font-weight: 500;
+  padding: 0.35rem 0.75rem;
 }}
 [data-testid="stFileUploader"] [data-testid="stBaseButton-secondary"]:hover {{
-  background: var(--accent-blue);
-  color: #FFFFFF;
+  background: var(--surface-container-low);
+  color: var(--on-surface);
 }}
 [data-testid="stFileUploader"] small {{
   display: none !important;
@@ -391,10 +368,10 @@ section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{
 
 /* Buttons */
 .stButton > button {{
-  border-radius: 8px !important;
-  font-weight: 600 !important;
+  border-radius: 6px !important;
+  font-weight: 500 !important;
   font-family: 'Inter', sans-serif !important;
-  transition: all 150ms ease-out !important;
+  transition: all 120ms ease-out !important;
 }}
 .stButton > button[kind="primary"] {{
   background: var(--primary) !important;

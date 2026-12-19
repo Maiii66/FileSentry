@@ -34,7 +34,7 @@ from ui.exports import (
 from ui.styles import get_app_css
 
 
-SUPPORTED_EXTENSIONS = ["csv", "json", "txt"]
+SUPPORTED_EXTENSIONS = settings.supported_extensions
 
 
 # No demo/sample data: all UI values come from config or real S3 reports.
@@ -67,17 +67,31 @@ def main() -> None:
         st.markdown(render_sidebar(active="Upload"), unsafe_allow_html=True)
 
     st.markdown('<div class="fs-main">', unsafe_allow_html=True)
-    st.markdown(
-        """
-        <div class="fs-page-header">
-          <div>
-            <h1 class="fs-page-title">File Monitoring</h1>
-            <p class="fs-page-subtitle">Upload and validate your files</p>
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    header_title, header_actions = st.columns([1.5, 1])
+    with header_title:
+        st.markdown(
+            '<div class="fs-page-header"><h1 class="fs-page-title">File Monitoring</h1>'
+            '<p class="fs-page-subtitle">Upload and validate your files</p></div>',
+            unsafe_allow_html=True,
+        )
+    with header_actions:
+        updated_col, refresh_col = st.columns([1.5, 0.6])
+        with updated_col:
+            last_updated_slot = st.empty()
+            previous_fetch = st.session_state.get("last_s3_fetch")
+            last_updated_slot.markdown(
+                f'<div class="fs-last-updated">Last updated '
+                f'{previous_fetch.strftime("%H:%M:%S")} UTC</div>'
+                if previous_fetch
+                else '<div class="fs-last-updated">Last updated - UTC</div>',
+                unsafe_allow_html=True,
+            )
+        with refresh_col:
+            refresh_clicked = st.button(
+                "↻ Refresh",
+                type="secondary",
+                key="refresh_reports",
+            )
 
     # Upload section
     st.markdown('<section id="upload" class="fs-section-anchor" aria-label="File Upload">', unsafe_allow_html=True)
@@ -91,13 +105,13 @@ def main() -> None:
     )
     st.markdown("</div>", unsafe_allow_html=True)
 
-    action_cols = st.columns([1, 1, 2])
-    with action_cols[0]:
-        upload_clicked = st.button("Upload and validate", type="primary", disabled=uploaded is None)
-    with action_cols[1]:
-        refresh_clicked = st.button("Refresh", type="secondary")
-    with action_cols[2]:
-        st.caption(f"Last updated: {datetime.now(timezone.utc).strftime('%H:%M:%S')} UTC")
+    upload_button_col, _ = st.columns([1, 3])
+    with upload_button_col:
+        upload_clicked = st.button(
+            "Upload and validate",
+            type="primary",
+            disabled=uploaded is None,
+        )
     st.markdown("</section>", unsafe_allow_html=True)
 
     # Session state
@@ -180,6 +194,13 @@ def main() -> None:
     # Load reports (real) after upload/poll so stats reflect latest result.
     with st.spinner("Loading reports from S3..."):
         reports, load_error = _load_reports_safe(client, settings.s3_bucket, settings.reports_prefix)
+    if load_error is None:
+        st.session_state["last_s3_fetch"] = datetime.now(timezone.utc)
+        last_updated_slot.markdown(
+            f'<div class="fs-last-updated">Last updated '
+            f'{st.session_state["last_s3_fetch"].strftime("%H:%M:%S")} UTC</div>',
+            unsafe_allow_html=True,
+        )
     if load_error:
         st.error(load_error)
 

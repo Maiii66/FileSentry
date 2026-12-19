@@ -45,6 +45,7 @@ class Settings:
     aws_region: str
     s3_bucket: str
     max_file_size_mb: float
+    supported_extensions: list[str]
     required_columns: list[str]
     uploads_prefix: str
     reports_prefix: str
@@ -57,6 +58,7 @@ def get_settings() -> Settings:
         aws_region=_get_env("AWS_REGION", "us-east-1"),
         s3_bucket=_get_env("S3_BUCKET", ""),
         max_file_size_mb=_get_float_env("MAX_FILE_SIZE_MB", 5.0),
+        supported_extensions=["csv", "json", "txt"],
         required_columns=_get_csv_env(
             "REQUIRED_COLUMNS",
             ["order_id", "customer_id", "product_id", "order_date"],
