@@ -34,13 +34,21 @@ FileSentry checks every file **the moment it arrives**. A volunteer uploads a CS
 
 ## Screenshots
 
-| Valid file | Rejected file |
-|---|---|
-| ![Valid report](docs/screenshots/valid.png) | ![Rejected report](docs/screenshots/rejected.png) |
+**The dashboard.** Pick a file, upload it, and the result appears as soon as AWS has validated it.
 
-| Processing | Email alert |
-|---|---|
-| ![Processing](docs/screenshots/processing.png) | ![SNS alert email](docs/screenshots/email-alert.png) |
+![FileSentry dashboard](docs/screenshots/dashboard.png)
+
+**A rejected file.** `winter_donations_messy.csv` has a blank quantity, a duplicate donation ID and an invalid pickup date. Every problem is listed with its column and row numbers.
+
+![Rejected report](docs/screenshots/rejected.png)
+
+**A valid file.** `winter_donations_valid.csv` passes all five checks.
+
+![Valid report](docs/screenshots/valid.png)
+
+**The alert email.** Sent by Amazon SNS within seconds of the upload, so the coordinator knows before anything downstream breaks.
+
+![SNS alert email](docs/screenshots/email-alert.png)
 
 ## How it works
 
@@ -298,6 +306,13 @@ FileSentry/
 - exports: CSV, HTML and JSON, including formula neutralization
 
 The AWS flow was verified by hand with **real uploads** to a deployed stack, not with mocks: Streamlit to S3, the S3 trigger, Lambda, the JSON report in `reports/`, and the SNS email for rejected files.
+
+Observed on the deployed stack (region `ap-south-1`, Lambda on Python 3.13):
+
+| Upload | Result | Alert email |
+|---|---|---|
+| `winter_donations_valid.csv` | Valid, all 5 checks passed, 4 rows, validated in about 110 ms | none |
+| `winter_donations_messy.csv` | Rejected, 3 data-quality issues with row numbers, validated in about 140 ms | received, with problems listed |
 
 ## Limitations and next steps
 
