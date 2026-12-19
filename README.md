@@ -13,7 +13,8 @@
 </p>
 
 <p align="center">
-  <a href="https://www.youtube.com/watch?v=TB7ys6YeK28"><b>Watch the 3-minute demo video</b></a>
+  <a href="https://www.youtube.com/watch?v=TB7ys6YeK28"><b>Watch the 3-minute demo video</b></a><br>
+  <a href="https://filesentry-3fzzl3xqxqh6f69uej3q7k.streamlit.app/"><b>Try FileSentry (live demo)</b></a>
 </p>
 
 ---
