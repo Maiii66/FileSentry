@@ -1,370 +1,330 @@
-# FileSentry – Smart File Monitor
+<p align="center">
+  <img src="docs/banner.png" alt="FileSentry - Upload. Validate. Detect. Notify." width="100%">
+</p>
 
-FileSentry is a lightweight AWS serverless file validation app. Users upload a file in a Streamlit UI, the file lands in S3, a Lambda function validates it, writes a JSON report back to S3, and sends an SNS alert when the file is rejected.
+<h1 align="center">FileSentry</h1>
 
-## Stack
+<p align="center">
+  <b>Keep winter relief data clean, so help reaches people faster.</b><br>
+  A serverless file gatekeeper built on Amazon S3, AWS Lambda and Amazon SNS.
+</p>
 
-- Python 3.12
-- Streamlit (UI)
-- Boto3 (AWS SDK)
-- Amazon S3 (file + report storage)
-- AWS Lambda (validation)
-- Amazon SNS (rejection alerts)
+<p align="center">
+  <img alt="Built for AWS Winter Hacks 2026" src="https://img.shields.io/badge/AWS%20Winter%20Hacks-2026-2F80ED">
+  <img alt="Python" src="https://img.shields.io/badge/Python-3.13-3776AB">
+  <img alt="AWS" src="https://img.shields.io/badge/AWS-S3%20%7C%20Lambda%20%7C%20SNS-FF9900">
+  <img alt="Tests" src="https://img.shields.io/badge/tests-42%20passing-27AE60">
+</p>
 
-No database, no auth, no Docker, no extra AWS services.
+<p align="center">
+  <a href="TODO-YOUTUBE-LINK"><b>Watch the 3-minute demo video</b></a>
+</p>
 
-## Architecture
+---
+
+## The problem
+
+Winter relief teams collect donation lists (blankets, jackets, hot meals) from many volunteers, usually as spreadsheets. One bad file, with a missing column, a duplicate donation ID or a pickup date like "tomorrow", can break the import and delay supplies for someone who needs them. Nobody notices until the job fails hours later.
+
+## The solution
+
+FileSentry checks every file **the moment it arrives**. A volunteer uploads a CSV, JSON or TXT file. AWS validates it automatically, saves a detailed report, and emails the coordinator right away if the file is rejected. Bad files are caught at the door, before they reach the pipeline.
+
+> FileSentry is not limited to donations. The required columns and checks are configuration, not code, so it works for any file-based workflow (orders, inventory, attendance, and so on).
+
+## Screenshots
+
+| Valid file | Rejected file |
+|---|---|
+| ![Valid report](docs/screenshots/valid.png) | ![Rejected report](docs/screenshots/rejected.png) |
+
+| Processing | Email alert |
+|---|---|
+| ![Processing](docs/screenshots/processing.png) | ![SNS alert email](docs/screenshots/email-alert.png) |
+
+## How it works
 
 ```mermaid
 flowchart LR
-    U[User] -->|Upload file| ST[Streamlit App]
-    ST -->|PutObject uploads/<ts>_<name>| S3[(Amazon S3)]
-    S3 -->|S3 Event (prefix: uploads/)| L[AWS Lambda]
-    L -->|GetObject| S3
-    L -->|Validate file| V[validator/checks.py]
-    L -->|PutObject reports/<name>.json| S3
-    L -->|Publish alert if Rejected| SNS[Amazon SNS]
-    SNS -->|Email/Subscription| SUB[Subscriber]
-    ST -->|Poll/List reports/| S3
-    ST -->|Show status + metrics| U
+    U["User"] -->|"Upload file"| ST["Streamlit dashboard"]
+    ST -->|"PutObject uploads/timestamp_name"| S3U[("Amazon S3\nuploads/")]
+    S3U -->|"S3 event, prefix uploads/"| L["AWS Lambda\nvalidator"]
+    L -->|"GetObject"| S3U
+    L -->|"PutObject JSON report"| S3R[("Amazon S3\nreports/")]
+    L -->|"Publish if Rejected"| SNS["Amazon SNS"]
+    SNS -->|"Email"| C["Coordinator"]
+    ST -->|"Poll and list reports"| S3R
+    ST -->|"Status, checks, issues, downloads"| U
 ```
 
-### S3 layout
+1. The Streamlit app uploads the file to `uploads/` in a **private** S3 bucket.
+2. S3 triggers a **Lambda** function automatically (only for the `uploads/` prefix).
+3. Lambda downloads the file and runs the validator, then writes a JSON report to `reports/`.
+4. If the file is **Rejected**, Lambda publishes an alert to **SNS**, which emails the subscriber.
+5. The dashboard polls `reports/` and shows the status, the per-check results, the issues and the history.
 
-- `uploads/<YYYYMMDD-HHMMSS>_<original_filename>` – uploaded source files
-- `reports/<same_filename>.json` – validation reports (separate prefix so reports never re-trigger Lambda)
+Uploads and reports use separate prefixes, so saving a report can never re-trigger Lambda.
+
+### Where AWS fits
+
+| Service | What it does here |
+|---|---|
+| **Amazon S3** | Stores uploaded files (`uploads/`) and JSON validation reports (`reports/`). Public access is blocked. Its event notification starts the pipeline. |
+| **AWS Lambda** | Runs the validator on every new upload. Standard library only, so there are no layers to build. |
+| **Amazon SNS** | Emails an alert (subject, problems, time, location) whenever a file is rejected. |
+| **IAM** | A least-privilege role for Lambda (read `uploads/*`, write `reports/*`, publish to one topic, write logs) and a separate policy for the identity that runs the app. |
+| **CloudWatch Logs** | Lambda logs for debugging. |
+
+There is no database. Reports are JSON objects in S3.
+
+## What gets checked
+
+| Check | What it verifies |
+|---|---|
+| **File type** | Extension is `.csv`, `.json` or `.txt` |
+| **File size** | At or under `MAX_FILE_SIZE_MB` (default 5) |
+| **File content** | Not empty, valid UTF-8, and it **actually parses** (CSV reader, `json.loads`). Extensions are never trusted alone. |
+| **Required columns** (CSV) | The header contains every column in `REQUIRED_COLUMNS` |
+| **Data quality** (CSV) | Header-only files, blank values in required columns, duplicate IDs (`ID_COLUMN`), invalid dates (`DATE_COLUMN`, formats `YYYY-MM-DD`, `DD-MM-YYYY`, `DD/MM/YYYY`, `MM/DD/YYYY`). Can be turned off with `ENABLE_DATA_CHECKS=false`. |
+
+A file is **Valid** only if every check passes. Each problem is reported with the column, the number of affected rows and the row numbers (header is row 1).
+
+Example, `sample_data/winter_donations_messy.csv`:
+
+```text
+Blank values in quantity: 1 rows (rows 3)
+Duplicate donation_id values: 2 (e.g. D001 in rows 2, 3)
+Invalid pickup_date in 1 rows (e.g. row 3: 'tomorrow')
+```
+
+### Sample files
+
+| File | Required columns | Expected result |
+|---|---|---|
+| `winter_donations_valid.csv` | donation columns | Valid |
+| `winter_donations_missing_columns.csv` | donation columns | Rejected: missing `quantity`, `pickup_date` |
+| `winter_donations_messy.csv` | donation columns | Rejected: blank value, duplicate ID, invalid date |
+| `valid_orders.csv` | order columns | Valid |
+| `invalid_orders.csv` | order columns | Rejected: missing columns |
+| `header_only_orders.csv`, `blank_values_orders.csv`, `duplicate_ids_orders.csv`, `bad_dates_orders.csv` | order columns | Rejected: one data-quality issue each |
+
+Donation columns: `donation_id,item,quantity,city,pickup_date`. Order columns (the default): `order_id,customer_id,product_id,order_date`.
+
+## Features
+
+- **Live dashboard** (Streamlit): upload, processing state, per-check results, issues with row numbers, file summary (rows, columns, size, processing time), stats and history.
+- **Three downloads per report**: *Issues to fix* (CSV, opens in Excel), *Printable report* (self-contained HTML), *Raw data* (JSON).
+- **Email alerts** through SNS with a readable subject and body.
+- **Configurable rules**: change the required columns, size limit, ID column and date column through environment variables. No code changes and no redeploy of the code.
+- **Old reports keep working** when the report format grows (the UI falls back gracefully).
+
+## Run it locally
+
+Requires Python 3.12 or newer, and AWS resources already deployed (see below) for the full flow.
+
+```powershell
+py -3.13 -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env      # then edit .env
+python -m pytest -q              # 42 tests, no AWS needed
+streamlit run app.py
+```
+
+### Configuration (`.env`)
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `AWS_REGION` | Region of the bucket and Lambda | `us-east-1` |
+| `S3_BUCKET` | Bucket **name** (not the ARN) | none |
+| `MAX_FILE_SIZE_MB` | Size limit | `5` |
+| `REQUIRED_COLUMNS` | Comma-separated required CSV columns | `order_id,customer_id,product_id,order_date` |
+| `UPLOADS_PREFIX`, `REPORTS_PREFIX` | S3 prefixes | `uploads/`, `reports/` |
+| `POLL_INTERVAL_SECONDS`, `POLL_TIMEOUT_SECONDS` | Report polling | `2`, `30` |
+
+Credentials are **never** stored in the project. The app uses the standard AWS credential chain, so configure the CLI once with `aws configure`.
+
+For the winter donation demo, use `REQUIRED_COLUMNS=donation_id,item,quantity,city,pickup_date`.
+
+## Deploy to AWS
+
+Everything below uses the AWS CLI in PowerShell. Use **one region for everything** (the Lambda must be in the same region as the bucket). The identity running these commands needs permission to create IAM roles, Lambda functions and bucket notifications.
+
+```powershell
+$Region  = "ap-south-1"
+$Bucket  = "your-unique-bucket-name"      # globally unique
+$Topic   = "filesentry-alerts"
+$Role    = "filesentry-lambda-role"
+$Lambda  = "filesentry-validator"
+$Account = aws sts get-caller-identity --query Account --output text
+$env:AWS_DEFAULT_REGION = $Region
+$env:AWS_PAGER = ""
+```
+
+**1. Private S3 bucket**
+
+```powershell
+aws s3api create-bucket --bucket $Bucket --create-bucket-configuration LocationConstraint=$Region
+aws s3api put-public-access-block --bucket $Bucket --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+```
+
+For `us-east-1`, leave out `--create-bucket-configuration`.
+
+**2. SNS topic and email subscription**
+
+```powershell
+$TopicArn = aws sns create-topic --name $Topic --query TopicArn --output text
+aws sns subscribe --topic-arn $TopicArn --protocol email --notification-endpoint you@example.com
+```
+
+Open the confirmation email and click **Confirm subscription**. Alerts are not delivered until you do.
+
+**3. IAM role for Lambda (least privilege)**
+
+The policy template in [`aws/iam_lambda_policy.json`](aws/iam_lambda_policy.json) has placeholders. Fill them in:
+
+```powershell
+@'
+{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}
+'@ | Set-Content trust.json -Encoding ascii
+aws iam create-role --role-name $Role --assume-role-policy-document file://trust.json
+
+(Get-Content aws\iam_lambda_policy.json -Raw) `
+  -replace 'YOUR_BUCKET_NAME', $Bucket `
+  -replace 'YOUR_REGION', $Region `
+  -replace 'YOUR_ACCOUNT_ID', $Account `
+  -replace 'YOUR_TOPIC_NAME', $Topic `
+  -replace 'YOUR_LAMBDA_NAME', $Lambda | Set-Content policy.json -Encoding ascii
+aws iam put-role-policy --role-name $Role --policy-name filesentry-lambda-policy --policy-document file://policy.json
+```
+
+**4. Build and create the Lambda**
+
+```powershell
+.\build_lambda.ps1      # creates lambda.zip (lambda_function.py + validator/)
+
+@"
+{"Variables":{"REPORTS_PREFIX":"reports/","SNS_TOPIC_ARN":"$TopicArn","MAX_FILE_SIZE_MB":"5","REQUIRED_COLUMNS":"donation_id,item,quantity,city,pickup_date","ID_COLUMN":"donation_id","DATE_COLUMN":"pickup_date"}}
+"@ | Set-Content env.json -Encoding ascii
+
+Start-Sleep -Seconds 10     # let the new role propagate
+aws lambda create-function --function-name $Lambda --runtime python3.13 --handler lambda_function.lambda_handler `
+  --role "arn:aws:iam::${Account}:role/$Role" --zip-file fileb://lambda.zip --timeout 30 --memory-size 256 --environment file://env.json
+```
+
+**5. Let S3 invoke Lambda, on `uploads/` only**
+
+```powershell
+aws lambda add-permission --function-name $Lambda --statement-id s3invoke --action lambda:InvokeFunction `
+  --principal s3.amazonaws.com --source-arn "arn:aws:s3:::$Bucket" --source-account $Account
+
+$LambdaArn = aws lambda get-function --function-name $Lambda --query Configuration.FunctionArn --output text
+@"
+{"LambdaFunctionConfigurations":[{"LambdaFunctionArn":"$LambdaArn","Events":["s3:ObjectCreated:*"],"Filter":{"Key":{"FilterRules":[{"Name":"prefix","Value":"uploads/"}]}}}]}
+"@ | Set-Content notif.json -Encoding ascii
+aws s3api put-bucket-notification-configuration --bucket $Bucket --notification-configuration file://notif.json
+```
+
+**6. Permissions for the app itself**
+
+The identity that runs `streamlit run app.py` needs only [`aws/iam_streamlit_policy.json`](aws/iam_streamlit_policy.json): put objects in `uploads/`, read `reports/` and `uploads/`, and list the bucket under those prefixes.
+
+**7. Test with real uploads**
+
+```powershell
+aws s3 ls s3://$Bucket/reports/
+aws logs tail /aws/lambda/$Lambda --since 10m
+```
+
+**Redeploy after code changes**
+
+```powershell
+.\build_lambda.ps1
+aws lambda update-function-code --function-name $Lambda --zip-file fileb://lambda.zip
+```
+
+**Change the rules without touching code.** This replaces *all* the function's variables, so include every one:
+
+```powershell
+aws lambda update-function-configuration --function-name $Lambda --environment file://env.json
+```
+
+Delete `trust.json`, `policy.json`, `env.json` and `notif.json` when you are done. They are not meant to be committed.
 
 ## Project structure
 
 ```text
 FileSentry/
-├── app.py                      # Streamlit UI
-├── config.py                   # .env/config loading
+├── app.py                    Streamlit dashboard
+├── config.py                 Settings from environment variables
+├── build_lambda.ps1          Builds lambda.zip
 ├── requirements.txt
 ├── .env.example
-├── .gitignore
-├── build_lambda.ps1            # Builds lambda.zip
-├── .streamlit/config.toml      # Streamlit theme
-├── aws/
-│   ├── lambda_function.py      # Lambda handler
-│   ├── s3_upload.py            # S3 helpers used by Streamlit
-│   ├── iam_lambda_policy.json  # Least-privilege Lambda policy (example)
-│   └── iam_streamlit_policy.json # Least-privilege local app policy (example)
 ├── validator/
-│   ├── __init__.py
-│   └── checks.py               # Pure-Python validation logic
-├── tests/
-│   └── test_validator.py       # Pytest tests
-├── sample_data/
-│   ├── valid_orders.csv
-│   └── invalid_orders.csv
-└── reports/                    # Local folder placeholder (reports live in S3)
+│   └── checks.py             Validation engine (standard library only, shared with Lambda)
+├── aws/
+│   ├── lambda_function.py    Lambda handler
+│   ├── s3_upload.py          S3 upload and report helpers
+│   ├── iam_lambda_policy.json
+│   └── iam_streamlit_policy.json
+├── ui/
+│   ├── components.py         HTML renderers (all values escaped)
+│   ├── styles.py             Design tokens and CSS
+│   └── exports.py            CSV, HTML and JSON report exports
+├── sample_data/              Valid and invalid example files
+├── tests/                    42 pytest tests
+├── design/                   Google Stitch design references
+└── docs/                     Banner and screenshots
 ```
 
-## Validation rules
+## Security
 
-- Supported extensions: `.csv`, `.json`, `.txt`
-- Max file size: `MAX_FILE_SIZE_MB` (default `5`)
-- Empty or whitespace-only files are rejected
-- Content must actually parse:
-  - `.csv`: UTF-8 decode + CSV parsing; header must include required columns; must have at least one data row
-  - `.json`: UTF-8 decode + `json.loads`
-  - `.txt`: UTF-8 decode + non-empty content
-- Required CSV columns: `REQUIRED_COLUMNS` env var (comma-separated, default: `order_id,customer_id,product_id,order_date`)
+- The bucket is **private**, with public access blocked at the bucket level.
+- **Least-privilege IAM** for Lambda and for the app, scoped to specific prefixes and one SNS topic.
+- **No credentials in the repository.** `.env` is git-ignored, and the AWS credential chain is used.
+- Uploaded filenames are sanitized (`[A-Za-z0-9._-]`) and every value shown in the UI is HTML-escaped, so a malicious filename or column name cannot inject markup.
+- The issues CSV neutralizes spreadsheet formulas (cells starting with `=`, `+`, `-` or `@`).
+- The printable HTML report contains no scripts or external resources.
+- Uploads are capped at 5 MB in the UI and again in Lambda.
 
-Report shape:
+## Testing
 
-```json
-{
-  "filename": "20260101-120000_orders.csv",
-  "status": "Valid|Rejected",
-  "checks": {
-    "file_type": "Passed|Failed|Skipped",
-    "file_size": "Passed|Failed|Skipped",
-    "file_content": "Passed|Failed|Skipped",
-    "required_columns": "Passed|Failed|Skipped"
-  },
-  "issues": ["..."],
-  "size_bytes": 123,
-  "processed_at": "2026-01-01T12:00:00Z"
-}
-```
+`python -m pytest -q` runs **42 tests** without AWS:
 
-## Local setup (Windows PowerShell)
+- validator: valid CSV, missing columns, empty file, unsupported format, invalid JSON, and each data-quality check
+- S3 helpers: key building and filename sanitizing
+- UI renderers: all states, old report formats, HTML escaping
+- exports: CSV, HTML and JSON, including formula neutralization
 
-### 1) Create venv and install dependencies
+The AWS flow was verified by hand with **real uploads** to a deployed stack, not with mocks: Streamlit to S3, the S3 trigger, Lambda, the JSON report in `reports/`, and the SNS email for rejected files.
 
-```powershell
-cd C:\Users\maiyarasu\FileSentry
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
+## Limitations and next steps
 
-### 2) Configure environment
+- FileSentry checks structure and basic data quality. It does not know whether a quantity is *sensible* for your business.
+- The CSV is read fully in Lambda, which suits files up to the 5 MB limit. Larger files would need streaming.
+- Ideas: route files into `accepted/` and `quarantine/` prefixes, upload several files at once, filter and search the history, and deploy the whole stack with one SAM or CloudFormation template.
 
-```powershell
-Copy-Item .env.example .env
-# Edit .env and set S3_BUCKET (and AWS_REGION if needed)
-notepad .env
-```
+## Built with
 
-Credentials are read from the default AWS credential chain (local AWS CLI profile / environment / instance role). **Do not hardcode credentials.**
+Python, Streamlit, boto3, Amazon S3, AWS Lambda, Amazon SNS, AWS IAM and Amazon CloudWatch Logs.
 
-### 3) Run tests (local, no AWS required)
+### AI tools used
 
-```powershell
-.\.venv\Scripts\Activate.ps1
-python -m pytest -q
-```
+- **OpenCode**: generated and refactored most of the application code from staged prompts.
+- **Claude** (Anthropic): planning, prompt writing, code review, debugging and AWS deployment help.
+- **Google Stitch**: UI design.
+- **Gemini**: the banner image.
 
-### 4) Run the Streamlit app
+All generated code was run, tested and reviewed by the author, and the AWS resources were deployed and verified by hand.
 
-```powershell
-.\.venv\Scripts\Activate.ps1
-streamlit run app.py
-```
+### Credits
 
-The app uses real boto3 calls to S3. It will upload to `uploads/` and poll `reports/` in the configured bucket.
+- [Inter](https://rsms.me/inter/) and [Source Code Pro](https://github.com/adobe-fonts/source-code-pro), SIL Open Font License
+- [Material Symbols](https://fonts.google.com/icons), Apache License 2.0
+- [Streamlit](https://streamlit.io) and [boto3](https://github.com/boto/boto3), Apache License 2.0
+- UI design generated with Google Stitch (see `design/`)
 
-## Build the Lambda package
+---
 
-```powershell
-cd C:\Users\maiyarasu\FileSentry
-.\build_lambda.ps1
-# Produces: .\lambda.zip (contains lambda_function.py and validator/)
-```
-
-## AWS deployment (PowerShell + AWS CLI)
-
-> These commands create real AWS resources. Replace placeholder values (account id, bucket name, region, email) before running.
-
-Set variables:
-
-```powershell
-$Region = "us-east-1"
-$Bucket = "your-filesentry-bucket-name"   # must be globally unique
-$TopicName = "filesentry-alerts"
-$LambdaName = "filesentry-validator"
-$RoleName = "FileSentryLambdaRole"
-$AccountId = (aws sts get-caller-identity --query Account --output text)
-```
-
-### 1) Create S3 bucket and block public access
-
-```powershell
-aws s3api create-bucket --bucket $Bucket --region $Region
-aws s3api put-public-access-block --bucket $Bucket --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
-```
-
-> If your region is not `us-east-1`, add `--create-bucket-configuration LocationConstraint=$Region` to `create-bucket`.
-
-### 2) Create SNS topic and subscribe email
-
-```powershell
-$TopicArn = aws sns create-topic --name $TopicName --region $Region --query TopicArn --output text
-aws sns subscribe --topic-arn $TopicArn --protocol email --notification-endpoint "you@example.com" --region $Region
-# Confirm the subscription from the email you receive.
-```
-
-### 3) Create IAM role and policies (least privilege)
-
-Trust policy for Lambda (`aws/lambda-trust-policy.json` is shown below; you can also create a temp file):
-
-```powershell
-@'
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Principal": { "Service": "lambda.amazonaws.com" },
-      "Action": "sts:AssumeRole"
-    }
-  ]
-}
-'@ | Set-Content -Path .\aws\lambda-trust-policy.json -Encoding utf8
-
-aws iam create-role --role-name $RoleName --assume-role-policy-document file://aws/lambda-trust-policy.json
-```
-
-Lambda permissions policy (least privilege). Save/apply `aws/iam_lambda_policy.json` after replacing placeholders:
-
-```powershell
-@"
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "ReadUploads",
-      "Effect": "Allow",
-      "Action": ["s3:GetObject"],
-      "Resource": "arn:aws:s3:::$Bucket/uploads/*"
-    },
-    {
-      "Sid": "WriteReports",
-      "Effect": "Allow",
-      "Action": ["s3:PutObject"],
-      "Resource": "arn:aws:s3:::$Bucket/reports/*"
-    },
-    {
-      "Sid": "PublishAlerts",
-      "Effect": "Allow",
-      "Action": ["sns:Publish"],
-      "Resource": "$TopicArn"
-    },
-    {
-      "Sid": "CloudWatchLogs",
-      "Effect": "Allow",
-      "Action": ["logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents"],
-      "Resource": "arn:aws:logs:${Region}:${AccountId}:log-group:/aws/lambda/${LambdaName}:*"
-    }
-  ]
-}
-"@ | Set-Content -Path .\aws\iam_lambda_policy.json -Encoding utf8
-
-aws iam put-role-policy --role-name $RoleName --policy-name FileSentryLambdaPolicy --policy-document file://aws/iam_lambda_policy.json
-```
-
-Wait a few seconds for IAM propagation before creating the Lambda.
-
-### 4) Create the Lambda function (Python 3.12)
-
-```powershell
-.\build_lambda.ps1
-
-$RoleArn = "arn:aws:iam::${AccountId}:role/${RoleName}"
-aws lambda create-function `
-  --function-name $LambdaName `
-  --runtime python3.12 `
-  --role $RoleArn `
-  --handler lambda_function.lambda_handler `
-  --zip-file fileb://lambda.zip `
-  --timeout 30 `
-  --memory-size 256 `
-  --region $Region `
-  --environment "Variables={REPORTS_PREFIX=reports/,SNS_TOPIC_ARN=$TopicArn,MAX_FILE_SIZE_MB=5,REQUIRED_COLUMNS=order_id,customer_id,product_id,order_date}"
-```
-
-To update code later:
-
-```powershell
-.\build_lambda.ps1
-aws lambda update-function-code --function-name $LambdaName --zip-file fileb://lambda.zip --region $Region
-```
-
-### 5) Grant S3 permission to invoke Lambda
-
-```powershell
-aws lambda add-permission `
-  --function-name $LambdaName `
-  --statement-id AllowS3InvokeFileSentry `
-  --action "lambda:InvokeFunction" `
-  --principal s3.amazonaws.com `
-  --source-arn "arn:aws:s3:::$Bucket" `
-  --source-account $AccountId `
-  --region $Region
-```
-
-### 6) Add S3 event notification (uploads/ prefix only)
-
-```powershell
-$LambdaArn = "arn:aws:lambda:${Region}:${AccountId}:function:${LambdaName}"
-@"
-{
-  "LambdaFunctionConfigurations": [
-    {
-      "Id": "FileSentryUploadsTrigger",
-      "LambdaFunctionArn": "$LambdaArn",
-      "Events": ["s3:ObjectCreated:*"],
-      "Filter": {
-        "Key": {
-          "FilterRules": [
-            { "Name": "prefix", "Value": "uploads/" }
-          ]
-        }
-      }
-    }
-  ]
-}
-"@ | Set-Content -Path .\aws\s3-notification.json -Encoding utf8
-
-aws s3api put-bucket-notification-configuration --bucket $Bucket --notification-configuration file://aws/s3-notification.json
-```
-
-This triggers Lambda only for `uploads/` objects. Reports are written to `reports/`, so they do **not** re-trigger the function.
-
-## IAM policies (least privilege)
-
-### Lambda execution role policy
-
-See `aws/iam_lambda_policy.json` (generated in the commands above). It grants:
-- `s3:GetObject` on `arn:aws:s3:::<bucket>/uploads/*`
-- `s3:PutObject` on `arn:aws:s3:::<bucket>/reports/*`
-- `sns:Publish` on the specific topic ARN
-- CloudWatch Logs write access for the function's log group
-
-### Local Streamlit user policy
-
-See `aws/iam_streamlit_policy.json`. It grants only what the app needs:
-- `s3:PutObject` on `uploads/*` (upload files)
-- `s3:GetObject` on `uploads/*` and `reports/*` (read reports / objects if needed)
-- `s3:ListBucket` on the bucket, scoped to `uploads/` and `reports/` prefixes
-
-Example:
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "UploadFiles",
-      "Effect": "Allow",
-      "Action": ["s3:PutObject"],
-      "Resource": "arn:aws:s3:::YOUR_BUCKET/uploads/*"
-    },
-    {
-      "Sid": "ReadReportsAndUploads",
-      "Effect": "Allow",
-      "Action": ["s3:GetObject"],
-      "Resource": [
-        "arn:aws:s3:::YOUR_BUCKET/reports/*",
-        "arn:aws:s3:::YOUR_BUCKET/uploads/*"
-      ]
-    },
-    {
-      "Sid": "ListReportsAndUploads",
-      "Effect": "Allow",
-      "Action": ["s3:ListBucket"],
-      "Resource": "arn:aws:s3:::YOUR_BUCKET",
-      "Condition": {
-        "StringLike": {
-          "s3:prefix": ["reports/*", "uploads/*", "reports/", "uploads/"]
-        }
-      }
-    }
-  ]
-}
-```
-
-## What was tested locally vs. requires deployed AWS
-
-**Tested locally (no AWS required):**
-- Validator logic and report structure via `pytest` (`tests/test_validator.py`)
-- Sample files: `sample_data/valid_orders.csv`, `sample_data/invalid_orders.csv`
-- Python syntax/compile check for app, config, S3 helpers, Lambda, validator
-
-**Requires deployed AWS resources (real boto3 / real services):**
-- Streamlit upload to S3 (`PutObject`)
-- S3 event trigger invoking Lambda
-- Lambda reading uploaded object, writing report, publishing SNS alert
-- Streamlit polling/listing `reports/` from S3 and displaying live metrics
-- SNS email delivery (requires confirmed subscription)
-
-## Notes
-
-- The app uses real boto3 calls only; there are no fake/placeholder AWS responses.
-- Lambda URL-decodes S3 keys (`urllib.parse.unquote_plus`) to handle spaces/special chars.
-- Lambda always attempts to write a JSON report, including on unexpected processing errors.
-- SNS publish is only attempted for `Rejected` results (and only when `SNS_TOPIC_ARN` is set).
+<p align="center">Built by <a href="https://github.com/Maiii66">@Maiii66</a> for AWS Winter Hacks 2026.</p>
