@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 
 import streamlit as st
 
+from botocore.exceptions import ClientError, NoCredentialsError
+
 from aws.s3_upload import (
     build_upload_key,
     get_report,
@@ -52,11 +54,31 @@ def _compute_stats(reports: list[dict]) -> dict[str, int]:
     }
 
 
+def _s3_error_message(exc: Exception, bucket: str, region: str) -> str:
+    if isinstance(exc, NoCredentialsError):
+        return "AWS credentials not found. Add AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY in Streamlit secrets (or configure AWS locally)."
+    if isinstance(exc, ClientError):
+        err = exc.response.get("Error", {})
+        code = err.get("Code", "ClientError")
+        msg = err.get("Message", str(exc))
+        hint = ""
+        if code in {"AccessDenied", "AccessDeniedException"}:
+            hint = " Check the IAM policy allows s3:ListBucket/GetObject on this bucket/prefix."
+        elif code in {"NoSuchBucket"}:
+            hint = " Check S3_BUCKET (name only) and AWS_REGION."
+        elif code in {"InvalidAccessKeyId", "SignatureDoesNotMatch"}:
+            hint = " Check AWS_ACCESS_KEY_ID/AWS_SECRET_ACCESS_KEY."
+        elif code in {"PermanentRedirect", "AuthorizationHeaderMalformed", "301"}:
+            hint = " Bucket region may not match AWS_REGION."
+        return f"Could not load reports from S3 ({code}): {msg} [bucket={bucket}, region={region}].{hint}"
+    return f"Could not load reports from S3. ({exc.__class__.__name__}: {exc})"
+
+
 def _load_reports_safe(client, bucket: str, reports_prefix: str) -> tuple[list[dict], str | None]:
     try:
         return list_reports(client, bucket=bucket, reports_prefix=reports_prefix), None
     except Exception as exc:
-        return [], f"Could not load reports from S3. Check your AWS credentials, bucket name, and permissions. ({exc.__class__.__name__})"
+        return [], _s3_error_message(exc, bucket, settings.aws_region)
 
 
 def main() -> None:
