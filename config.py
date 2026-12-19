@@ -10,11 +10,42 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def _apply_streamlit_secrets_to_env() -> None:
+    try:
+        import streamlit as st
+    except Exception:
+        return
+    try:
+        secrets = st.secrets
+    except Exception:
+        return
+    for name in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "AWS_DEFAULT_REGION"):
+        if os.getenv(name):
+            continue
+        try:
+            value = secrets.get(name)
+        except Exception:
+            value = None
+        if value is not None and str(value).strip() != "":
+            os.environ[name] = str(value).strip()
+
+
+_apply_streamlit_secrets_to_env()
+
+
 def _get_env(name: str, default: str) -> str:
     value = os.getenv(name)
-    if value is None or value.strip() == "":
-        return default
-    return value.strip()
+    if value is not None and value.strip() != "":
+        return value.strip()
+    try:
+        import streamlit as st
+
+        secret = st.secrets.get(name)
+    except Exception:
+        secret = None
+    if secret is not None and str(secret).strip() != "":
+        return str(secret).strip()
+    return default
 
 
 def _get_int_env(name: str, default: int) -> int:
@@ -36,8 +67,15 @@ def _get_float_env(name: str, default: float) -> float:
 def _get_csv_env(name: str, default: list[str]) -> list[str]:
     raw = os.getenv(name)
     if raw is None or raw.strip() == "":
+        try:
+            import streamlit as st
+
+            raw = st.secrets.get(name)
+        except Exception:
+            raw = None
+    if raw is None or str(raw).strip() == "":
         return default[:]
-    return [item.strip() for item in raw.split(",") if item.strip()]
+    return [item.strip() for item in str(raw).split(",") if item.strip()]
 
 
 @dataclass(frozen=True)

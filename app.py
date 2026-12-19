@@ -129,7 +129,7 @@ def main() -> None:
     client = None
 
     if not settings.s3_bucket:
-        st.error("S3_BUCKET is not configured. Set it in your .env file (see .env.example).")
+        st.error("S3_BUCKET is not configured. Set it in .env (local) or in Streamlit secrets (deployed). See .env.example.")
         st.markdown(render_stat_cards(_compute_stats([])), unsafe_allow_html=True)
         st.markdown(render_report_card(None, processing=False), unsafe_allow_html=True)
         st.markdown(render_history_table([]), unsafe_allow_html=True)
