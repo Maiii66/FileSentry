@@ -32,23 +32,6 @@ FileSentry checks every file **the moment it arrives**. A volunteer uploads a CS
 
 > FileSentry is not limited to donations. The required columns and checks are configuration, not code, so it works for any file-based workflow (orders, inventory, attendance, and so on).
 
-## Screenshots
-
-**The dashboard.** Pick a file, upload it, and the result appears as soon as AWS has validated it.
-
-![FileSentry dashboard](docs/screenshots/dashboard.png)
-
-**A rejected file.** `winter_donations_messy.csv` has a blank quantity, a duplicate donation ID and an invalid pickup date. Every problem is listed with its column and row numbers.
-
-![Rejected report](docs/screenshots/rejected.png)
-
-**A valid file.** `winter_donations_valid.csv` passes all five checks.
-
-![Valid report](docs/screenshots/valid.png)
-
-**The alert email.** Sent by Amazon SNS within seconds of the upload, so the coordinator knows before anything downstream breaks.
-
-![SNS alert email](docs/screenshots/email-alert.png)
 
 ## How it works
 
