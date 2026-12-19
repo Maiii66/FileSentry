@@ -1,5 +1,8 @@
 """Render smoke tests for FileSentry UI components."""
 
+import json
+from datetime import datetime, timezone
+
 from ui.components import (
     display_filename,
     render_history_table,
@@ -7,6 +10,7 @@ from ui.components import (
     render_sidebar,
     render_stat_cards,
 )
+from ui.exports import build_report_json
 
 
 def _assert_no_codeblock_indentation(html: str) -> None:
@@ -192,3 +196,23 @@ def test_display_filename_keeps_nonmatching_names():
     assert display_filename("2026040-153000_orders.csv") == "2026040-153000_orders.csv"
     assert display_filename("20260404-15300_orders.csv") == "20260404-15300_orders.csv"
     assert display_filename("") == ""
+
+
+def test_report_json_download_handles_datetime_and_removes_internal_keys():
+    report = {
+        "filename": "orders.csv",
+        "status": "Valid",
+        "processed_at": datetime(2026, 12, 18, tzinfo=timezone.utc),
+        "_report_key": "reports/orders.json",
+        "_last_modified": datetime(2026, 12, 18, tzinfo=timezone.utc),
+        "_display_filename": "orders.csv",
+        "private_metadata": "not stored",
+    }
+
+    payload = json.loads(build_report_json(report))
+
+    assert payload["processed_at"] == "2026-12-18 00:00:00+00:00"
+    assert "_report_key" not in payload
+    assert "_last_modified" not in payload
+    assert "_display_filename" not in payload
+    assert "private_metadata" not in payload

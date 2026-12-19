@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import time
 from datetime import datetime, timezone
 
@@ -18,7 +17,6 @@ from aws.s3_upload import (
 )
 from config import settings
 from ui.components import (
-    display_filename,
     format_size_compact,
     relative_time,
     render_history_table,
@@ -26,6 +24,12 @@ from ui.components import (
     render_sidebar,
     render_stat_cards,
     status_label,
+)
+from ui.exports import (
+    build_issues_csv,
+    build_report_html,
+    build_report_json,
+    report_download_basename,
 )
 from ui.styles import get_app_css
 
@@ -197,18 +201,36 @@ def main() -> None:
     else:
         st.markdown(render_report_card(latest, processing=False), unsafe_allow_html=True)
 
-    if latest is not None and status_label(latest.get("status")) in {"Valid", "Rejected"}:
-        original_filename = display_filename(str(latest.get("filename") or "report"))
-        download_report = {
-            key: value for key, value in latest.items() if key != "_display_filename"
-        }
-        st.download_button(
-            "Download report (JSON)",
-            data=json.dumps(download_report, indent=2, ensure_ascii=False),
-            file_name=f"{original_filename}_report.json",
-            mime="application/json",
-            key="download_validation_report",
-        )
+    latest_status = status_label(latest.get("status")) if latest is not None else "Processing"
+    if (
+        latest is not None
+        and latest_status in {"Valid", "Rejected"}
+        and not st.session_state.get("processing_notice")
+    ):
+        basename = report_download_basename(latest)
+        with st.popover("Download"):
+            if latest_status != "Valid":
+                st.download_button(
+                    "Issues to fix (CSV)",
+                    data=build_issues_csv(latest),
+                    file_name=f"{basename}_issues.csv",
+                    mime="text/csv",
+                    key="download_issues_csv",
+                )
+            st.download_button(
+                "Printable report (HTML)",
+                data=build_report_html(latest),
+                file_name=f"{basename}_report.html",
+                mime="text/html",
+                key="download_report_html",
+            )
+            st.download_button(
+                "Raw data (JSON)",
+                data=build_report_json(latest),
+                file_name=f"{basename}_report.json",
+                mime="application/json",
+                key="download_report_json",
+            )
 
     if refresh_clicked:
         st.rerun()

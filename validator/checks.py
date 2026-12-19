@@ -37,6 +37,7 @@ def validate_file(
 ) -> dict:
     """Validate an uploaded file and return a structured report."""
     issues: list[str] = []
+    issue_details: list[dict] = []
     checks = {
         "file_type": "Failed",
         "file_size": "Failed",
@@ -89,7 +90,14 @@ def validate_file(
         if ext == ".json":
             _validate_json(content, checks, issues)
         elif ext == ".csv":
-            _validate_csv(content, checks, issues, required_columns, summary)
+            _validate_csv(
+                content,
+                checks,
+                issues,
+                required_columns,
+                summary,
+                issue_details,
+            )
         elif ext == ".txt":
             _validate_txt(content, checks, issues)
     else:
@@ -126,11 +134,14 @@ def validate_file(
         if ext != ".csv":
             checks["required_columns"] = "Skipped"
 
+    issue_details = _complete_issue_details(issues, issue_details, ext)
+
     return {
         "filename": filename,
         "status": status,
         "checks": checks,
         "issues": issues,
+        "issue_details": issue_details,
         "size_bytes": size_bytes,
         "summary": summary,
         "processed_at": _utc_now_iso(),
@@ -186,6 +197,7 @@ def _validate_csv(
     issues: list[str],
     required_columns: list[str],
     summary: dict,
+    issue_details: list[dict],
 ) -> None:
     try:
         text = _decode_utf8(content)
@@ -248,6 +260,7 @@ def _validate_csv(
                     rows,
                     required_columns,
                     issues,
+                    issue_details,
                 )
                 checks["data_quality"] = (
                     "Failed"
@@ -281,6 +294,7 @@ def _validate_data_quality(
     rows: list[tuple[int, list[str]]],
     required_columns: list[str],
     issues: list[str],
+    issue_details: list[dict],
 ) -> None:
     if not rows:
         return
@@ -301,9 +315,21 @@ def _validate_data_quality(
         ]
         if blank_rows:
             examples = ", ".join(str(number) for number in blank_rows[:5])
-            issues.append(
+            message = (
                 f"Blank values in {column}: {len(blank_rows)} rows "
                 f"(rows {examples})"
+            )
+            issues.append(message)
+            issue_details.append(
+                _make_issue_detail(
+                    "data_quality",
+                    "blank_values",
+                    column,
+                    message,
+                    len(blank_rows),
+                    blank_rows,
+                    ["(blank)"],
+                )
             )
 
     id_column = os.getenv("ID_COLUMN", "order_id").strip() or "order_id"
@@ -331,9 +357,25 @@ def _validate_data_quality(
                     f"{value} in rows {', '.join(str(number) for number in selected_rows)}"
                 )
                 included_rows += len(selected_rows)
-            issues.append(
+            message = (
                 f"Duplicate {id_column} values: {duplicate_row_count} "
                 f"(e.g. {'; '.join(examples)})"
+            )
+            issues.append(message)
+            issue_details.append(
+                _make_issue_detail(
+                    "data_quality",
+                    "duplicate_values",
+                    id_column,
+                    message,
+                    duplicate_row_count,
+                    [
+                        row_number
+                        for _, row_numbers in duplicate_groups
+                        for row_number in row_numbers
+                    ],
+                    [value for value, _ in duplicate_groups],
+                )
             )
 
     date_column = os.getenv("DATE_COLUMN", "order_date").strip() or "order_date"
@@ -355,9 +397,21 @@ def _validate_data_quality(
             examples = "; ".join(
                 f"row {row_number}: {value!r}" for row_number, value in invalid_dates[:5]
             )
-            issues.append(
+            message = (
                 f"Invalid {date_column} in {len(invalid_dates)} rows "
                 f"(e.g. {examples})"
+            )
+            issues.append(message)
+            issue_details.append(
+                _make_issue_detail(
+                    "data_quality",
+                    "invalid_dates",
+                    date_column,
+                    message,
+                    len(invalid_dates),
+                    [row_number for row_number, _ in invalid_dates],
+                    [value for _, value in invalid_dates],
+                )
             )
 
 
@@ -367,3 +421,99 @@ def _matches_date_format(value: str, date_format: str) -> bool:
     except ValueError:
         return False
     return True
+
+
+def _make_issue_detail(
+    check: str,
+    issue_type: str,
+    column: str | None,
+    message: str,
+    count: int,
+    rows: list[int],
+    examples: list[str],
+) -> dict:
+    return {
+        "check": check,
+        "type": issue_type,
+        "column": column,
+        "message": message,
+        "count": count,
+        "rows": rows[:100],
+        "examples": [str(example)[:40] for example in examples[:5]],
+    }
+
+
+def _complete_issue_details(
+    issues: list[str],
+    detailed_issues: list[dict],
+    extension: str,
+) -> list[dict]:
+    details_by_message: dict[str, list[dict]] = {}
+    for detail in detailed_issues:
+        details_by_message.setdefault(detail["message"], []).append(detail)
+
+    completed: list[dict] = []
+    for message in issues:
+        matching = details_by_message.get(message)
+        if matching:
+            completed.append(matching.pop(0))
+        else:
+            completed.append(_infer_issue_detail(message, extension))
+    return completed
+
+
+def _infer_issue_detail(message: str, extension: str) -> dict:
+    if message.startswith("Unsupported file type"):
+        return _make_issue_detail(
+            "file_type", "unsupported_extension", None, message, 1, [], [extension]
+        )
+    if message.startswith("File size ") and " exceeds limit " in message:
+        return _make_issue_detail(
+            "file_size", "too_large", None, message, 1, [], []
+        )
+    if message == "File is empty." or message == "File contains only whitespace.":
+        return _make_issue_detail(
+            "file_content", "empty_file", None, message, 1, [], []
+        )
+    if message.startswith("Invalid JSON content:"):
+        return _make_issue_detail(
+            "file_content", "invalid_json", None, message, 1, [], []
+        )
+    if message.startswith("Missing required columns:"):
+        missing = [
+            column.strip()
+            for column in message.split(":", 1)[1].rstrip(".").split(",")
+            if column.strip()
+        ]
+        return _make_issue_detail(
+            "required_columns",
+            "missing_columns",
+            missing[0] if len(missing) == 1 else None,
+            message,
+            len(missing),
+            [],
+            missing,
+        )
+    if message == "File has a header but no data rows.":
+        return _make_issue_detail(
+            "data_quality", "no_data_rows", None, message, 0, [], []
+        )
+    if message == "CSV file has no header row.":
+        return _make_issue_detail(
+            "file_content", "missing_header", None, message, 0, [], []
+        )
+    if message == "CSV header row is empty or invalid.":
+        return _make_issue_detail(
+            "required_columns", "invalid_header", None, message, 0, [], []
+        )
+    if message.startswith("Invalid CSV content:"):
+        return _make_issue_detail(
+            "file_content", "invalid_csv", None, message, 1, [], []
+        )
+    if message.startswith("File is not valid UTF-8 text:"):
+        return _make_issue_detail(
+            "file_content", "invalid_encoding", None, message, 1, [], []
+        )
+    return _make_issue_detail(
+        "file_content", "invalid_content", None, message, 1, [], []
+    )
