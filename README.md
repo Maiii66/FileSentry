@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="docs/banner.png" alt="FileSentry - Upload. Validate. Detect. Notify." width="100%">
-</p>
-
 <h1 align="center">FileSentry</h1>
 
 <p align="center">
@@ -17,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="TODO-YOUTUBE-LINK"><b>Watch the 3-minute demo video</b></a>
+  <a href="https://www.youtube.com/watch?v=TB7ys6YeK28"><b>Watch the 3-minute demo video</b></a>
 </p>
 
 ---
@@ -32,20 +28,38 @@ FileSentry checks every file **the moment it arrives**. A volunteer uploads a CS
 
 > FileSentry is not limited to donations. The required columns and checks are configuration, not code, so it works for any file-based workflow (orders, inventory, attendance, and so on).
 
+## Example output
+
+Uploading `sample_data/winter_donations_messy.csv` (a blank quantity, a duplicate donation ID and an invalid pickup date) gives a **Rejected** report on the dashboard, with every problem listed by column and row number. Amazon SNS then emails the coordinator within seconds:
+
+```text
+Subject: FileSentry: Rejected - winter_donations_messy.csv
+
+File: winter_donations_messy.csv
+Status: Rejected
+Rows checked: 3
+Data quality: Failed
+Problems:
+- Blank values in quantity: 1 rows (rows 3)
+- Duplicate donation_id values: 2 (e.g. D001 in rows 2, 3)
+- Invalid pickup_date in 1 rows (e.g. row 3: 'tomorrow')
+Time (UTC): 2026-12-19T06:06:39Z
+Location: your-bucket-name/uploads/20261219-060637_winter_donations_messy.csv
+```
+
+Uploading `sample_data/winter_donations_valid.csv` gives a **Valid** report (all five checks passed, 4 rows, 5 columns) and no email.
 
 ## How it works
 
 ```mermaid
-flowchart LR
-    U["User"] -->|"Upload file"| ST["Streamlit dashboard"]
-    ST -->|"PutObject uploads/timestamp_name"| S3U[("Amazon S3\nuploads/")]
-    S3U -->|"S3 event, prefix uploads/"| L["AWS Lambda\nvalidator"]
-    L -->|"GetObject"| S3U
-    L -->|"PutObject JSON report"| S3R[("Amazon S3\nreports/")]
-    L -->|"Publish if Rejected"| SNS["Amazon SNS"]
-    SNS -->|"Email"| C["Coordinator"]
-    ST -->|"Poll and list reports"| S3R
-    ST -->|"Status, checks, issues, downloads"| U
+flowchart TD
+    U["User uploads a file"] --> ST["Streamlit dashboard"]
+    ST -->|"upload"| S3U[("S3 bucket: uploads/")]
+    S3U -->|"S3 event"| L["Lambda: validator"]
+    L -->|"write JSON report"| S3R[("S3 bucket: reports/")]
+    L -->|"if Rejected"| SNS["Amazon SNS"]
+    SNS --> C["Email to the coordinator"]
+    S3R -->|"dashboard polls"| ST
 ```
 
 1. The Streamlit app uploads the file to `uploads/` in a **private** S3 bucket.
@@ -265,8 +279,7 @@ FileSentry/
 │   └── exports.py            CSV, HTML and JSON report exports
 ├── sample_data/              Valid and invalid example files
 ├── tests/                    42 pytest tests
-├── design/                   Google Stitch design references
-└── docs/                     Banner and screenshots
+└── design/                   Google Stitch design references
 ```
 
 ## Security
@@ -312,7 +325,6 @@ Python, Streamlit, boto3, Amazon S3, AWS Lambda, Amazon SNS, AWS IAM and Amazon 
 - **OpenCode**: generated and refactored most of the application code from staged prompts.
 - **Claude** (Anthropic): planning, prompt writing, code review, debugging and AWS deployment help.
 - **Google Stitch**: UI design.
-- **Gemini**: the banner image.
 
 All generated code was run, tested and reviewed by the author, and the AWS resources were deployed and verified by hand.
 
