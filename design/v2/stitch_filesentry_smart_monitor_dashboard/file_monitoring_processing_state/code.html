@@ -1,0 +1,385 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FileSentry — File Monitoring (Processing)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'icy-bg': '#F7F9FC',
+        'deep-navy': '#0F2A43',
+        'accent-blue': '#2F80ED',
+        'accent-blue-soft': '#EFF6FF',
+        'primary': '#1565D8',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#DBEAFE',
+        'on-primary-container': '#0F2A43',
+        'surface': '#F7F9FC',
+        'on-surface': '#0F2A43',
+        'surface-container': '#FFFFFF',
+        'surface-container-low': '#F1F5F9',
+        'on-surface-variant': '#5B6B7C',
+        'outline': '#CBD5E1',
+        'outline-variant': '#E3EAF3',
+        'valid': '#27AE60',
+        'valid-container': '#ECFDF5',
+        'on-valid-container': '#14532D',
+        'rejected': '#EB5757',
+        'rejected-container': '#FEF2F2',
+        'on-rejected-container': '#7F1D1D',
+        'processing': '#F2C94C',
+        'processing-container': '#FEFCE8',
+        'on-processing-container': '#713F12',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '6px',
+        'lg': '8px',
+        'xl': '8px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '24px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.6px', fontWeight: '600' }],
+        'display-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['16px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.48px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20; display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[1024px] flex bg-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Sidebar -->
+    <aside class="w-60 shrink-0 bg-surface-container border-r border-outline-variant p-gutter-lg flex flex-col justify-between min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-gutter-lg">
+        <div class="flex items-center gap-gutter-sm px-2">
+          <span class="material-symbols-outlined text-title-md text-on-surface" aria-hidden="true">shield</span>
+          <span class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">FileSentry</span>
+        </div>
+
+        <nav aria-label="Primary Navigation" class="flex flex-col gap-1">
+          <a href="#upload" aria-current="page" class="flex items-center gap-gutter-sm px-3 py-2 rounded-sm bg-accent-blue-soft border-l-2 border-accent-blue text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md text-accent-blue" aria-hidden="true">upload_file</span>
+            <span data-design-text-token="label-lg">Upload</span>
+          </a>
+          <a href="#reports" class="flex items-center gap-gutter-sm px-3 py-2 rounded-sm text-on-surface-variant hover:bg-surface hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">description</span>
+            <span data-design-text-token="label-lg">Reports</span>
+          </a>
+          <a href="#history" class="flex items-center gap-gutter-sm px-3 py-2 rounded-sm text-on-surface-variant hover:bg-surface hover:text-on-surface font-label text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">history</span>
+            <span data-design-text-token="label-lg">History</span>
+          </a>
+        </nav>
+
+        <div class="border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+          <span class="font-label text-label-md uppercase text-on-surface-variant" data-design-text-token="label-md">Validation rules</span>
+          <div class="flex flex-col gap-1 text-body-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-on-surface-variant" data-design-text-token="body-sm">Formats</span>
+              <span class="text-on-surface font-medium" data-design-text-token="body-sm">CSV, JSON, TXT</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-on-surface-variant" data-design-text-token="body-sm">Max size</span>
+              <span class="text-on-surface font-medium tabular-nums" data-design-text-token="body-sm">5 MB</span>
+            </div>
+          </div>
+          <div class="pt-gutter-sm border-t border-outline-variant flex flex-col gap-1">
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Required columns</span>
+            <p class="font-mono text-mono-sm text-on-surface leading-relaxed" data-design-text-token="mono-sm">order_id, customer_id, product_id, order_date</p>
+          </div>
+        </div>
+      </div>
+
+      <footer class="pt-gutter-md border-t border-outline-variant">
+        <p class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">FileSentry v1.0</p>
+      </footer>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 p-page-margin">
+      <div class="max-w-6xl mx-auto flex flex-col gap-section">
+
+        <!-- Header -->
+        <header class="flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-0.5">
+            <h1 class="font-headline text-headline-lg text-on-surface" data-design-text-token="headline-lg">File Monitoring</h1>
+            <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Upload and validate your files</p>
+          </div>
+          <div class="flex items-center gap-gutter-md">
+            <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">Last updated 14:32:08 UTC</span>
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg hover:bg-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue transition-colors duration-state-change cursor-pointer">
+              <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">refresh</span>
+              <span data-design-text-token="label-lg">Refresh</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Upload Dropzone -->
+        <section id="upload" aria-label="File Upload">
+          <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="bg-surface-container rounded-lg border border-dashed border-outline p-gutter-lg hover:border-accent-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue transition-colors duration-state-change cursor-pointer flex items-center justify-between gap-gutter-lg">
+            <div class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-headline-md text-on-surface-variant" aria-hidden="true">cloud_upload</span>
+              <div class="flex flex-col gap-0.5">
+                <span class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Drop a file here or browse</span>
+                <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">CSV, JSON or TXT, up to 5 MB</span>
+              </div>
+            </div>
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-accent-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-blue focus-visible:ring-offset-2 transition-colors duration-state-change cursor-pointer shrink-0">
+              <span data-design-text-token="label-lg">Upload and validate</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- KPI Strip -->
+        <section aria-label="Summary Metrics" class="bg-surface-container rounded-lg border border-outline-variant grid grid-cols-4 divide-x divide-outline-variant">
+          <div class="p-gutter-lg flex flex-col gap-1">
+            <span class="font-label text-label-md uppercase text-on-surface-variant" data-design-text-token="label-md">Files processed</span>
+            <span class="font-display text-display-lg text-on-surface tabular-nums" data-design-text-token="display-lg">142</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Last 30 days</span>
+          </div>
+          <div class="p-gutter-lg flex flex-col gap-1">
+            <span class="font-label text-label-md uppercase text-on-surface-variant" data-design-text-token="label-md">Valid files</span>
+            <span class="font-display text-display-lg text-on-surface tabular-nums" data-design-text-token="display-lg">107</span>
+            <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">75% pass rate</span>
+          </div>
+          <div class="p-gutter-lg flex flex-col gap-1">
+            <span class="font-label text-label-md uppercase text-on-surface-variant" data-design-text-token="label-md">Rejected files</span>
+            <span class="font-display text-display-lg text-on-surface tabular-nums" data-design-text-token="display-lg">35</span>
+            <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">25% failed checks</span>
+          </div>
+          <div class="p-gutter-lg flex flex-col gap-1">
+            <span class="font-label text-label-md uppercase text-on-surface-variant" data-design-text-token="label-md">Alerts generated</span>
+            <span class="font-display text-display-lg text-on-surface tabular-nums" data-design-text-token="display-lg">35</span>
+            <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">SNS emails sent</span>
+          </div>
+        </section>
+
+        <!-- Latest Report (Processing State) -->
+        <section id="reports" aria-label="Latest validation report">
+          <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-surface-container rounded-lg border border-outline-variant">
+            <header class="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between gap-gutter-md">
+              <div class="flex items-center gap-gutter-md">
+                <span class="font-mono text-mono-sm text-on-surface" data-design-text-token="mono-sm">vendor_inventory.json</span>
+                <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-processing-container text-on-processing-container font-label text-label-md">
+                  <span class="w-3 h-3 rounded-full border-2 border-processing border-t-on-processing-container animate-spin" aria-hidden="true"></span>
+                  <span data-design-text-token="label-md">Processing</span>
+                </span>
+                <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">Just now</span>
+              </div>
+
+              <button type="button" disabled class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-surface text-on-surface-variant border border-outline-variant font-label text-label-lg opacity-60 cursor-not-allowed">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
+                <span data-design-text-token="label-lg">Download</span>
+              </button>
+            </header>
+
+            <!-- 4-Step Progress Line (On "Validated" with quiet spinner) -->
+            <div class="px-gutter-lg py-3 border-b border-outline-variant flex items-center gap-gutter-sm">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-valid" aria-hidden="true"></span>
+                <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Uploaded</span>
+              </div>
+              <div class="flex-1 h-px bg-processing"></div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-3 h-3 rounded-full border-2 border-processing border-t-on-processing-container animate-spin" aria-hidden="true"></span>
+                <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">Validated</span>
+              </div>
+              <div class="flex-1 h-px bg-outline-variant"></div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-outline" aria-hidden="true"></span>
+                <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Report saved</span>
+              </div>
+              <div class="flex-1 h-px bg-outline-variant"></div>
+              <div class="flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-outline" aria-hidden="true"></span>
+                <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Alert sent</span>
+              </div>
+            </div>
+
+            <!-- Two-Column Body -->
+            <div class="p-gutter-lg grid grid-cols-12 gap-gutter-lg">
+              <div class="col-span-6 flex flex-col gap-gutter-sm">
+                <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Checks</h2>
+                <ul class="divide-y divide-outline-variant border-t border-b border-outline-variant">
+                  <li class="py-2.5 flex items-center justify-between gap-gutter-sm">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-title-md text-valid" aria-hidden="true">check_circle</span>
+                      <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">File type</span>
+                    </div>
+                    <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Valid JSON</span>
+                  </li>
+                  <li class="py-2.5 flex items-center justify-between gap-gutter-sm">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-title-md text-valid" aria-hidden="true">check_circle</span>
+                      <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">File size</span>
+                    </div>
+                    <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">2.10 MB / 5 MB</span>
+                  </li>
+                  <li class="py-2.5 flex items-center justify-between gap-gutter-sm">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="w-4 h-4 rounded-full border-2 border-processing border-t-on-processing-container animate-spin shrink-0" aria-hidden="true"></span>
+                      <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">File content</span>
+                    </div>
+                    <span class="font-body text-body-sm text-on-processing-container" data-design-text-token="body-sm">Scanning...</span>
+                  </li>
+                  <li class="py-2.5 flex items-center justify-between gap-gutter-sm">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">remove</span>
+                      <span class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Required columns</span>
+                    </div>
+                    <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Pending</span>
+                  </li>
+                  <li class="py-2.5 flex items-center justify-between gap-gutter-sm">
+                    <div class="flex items-center gap-gutter-sm">
+                      <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">remove</span>
+                      <span class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Data quality</span>
+                    </div>
+                    <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Pending</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="col-span-6 flex flex-col gap-gutter-sm">
+                <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Issues</h2>
+                <div class="border-t border-b border-outline-variant py-gutter-md flex items-center gap-gutter-sm">
+                  <span class="w-4 h-4 rounded-full border-2 border-processing border-t-on-processing-container animate-spin shrink-0" aria-hidden="true"></span>
+                  <span class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Validation in progress. Press Refresh if status does not update.</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- File Summary Strip -->
+            <footer class="border-t border-outline-variant">
+              <div class="grid grid-cols-4 divide-x divide-outline-variant">
+                <div class="px-gutter-lg py-3 flex flex-col gap-0.5">
+                  <span class="font-label text-label-md uppercase text-on-surface-variant" data-design-text-token="label-md">Rows</span>
+                  <span class="font-title text-title-lg text-on-surface-variant tabular-nums" data-design-text-token="title-lg">—</span>
+                </div>
+                <div class="px-gutter-lg py-3 flex flex-col gap-0.5">
+                  <span class="font-label text-label-md uppercase text-on-surface-variant" data-design-text-token="label-md">Columns</span>
+                  <span class="font-title text-title-lg text-on-surface-variant tabular-nums" data-design-text-token="title-lg">—</span>
+                </div>
+                <div class="px-gutter-lg py-3 flex flex-col gap-0.5">
+                  <span class="font-label text-label-md uppercase text-on-surface-variant" data-design-text-token="label-md">Size</span>
+                  <span class="font-title text-title-lg text-on-surface tabular-nums" data-design-text-token="title-lg">2.10 MB</span>
+                </div>
+                <div class="px-gutter-lg py-3 flex flex-col gap-0.5">
+                  <span class="font-label text-label-md uppercase text-on-surface-variant" data-design-text-token="label-md">Processed in</span>
+                  <span class="font-title text-title-lg text-on-surface-variant tabular-nums" data-design-text-token="title-lg">Scanning...</span>
+                </div>
+              </div>
+              <div class="px-gutter-lg py-3 border-t border-outline-variant flex items-center gap-gutter-sm">
+                <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Columns:</span>
+                <span class="font-mono text-mono-sm text-on-surface-variant" data-design-text-token="mono-sm">Detecting...</span>
+              </div>
+            </footer>
+          </article>
+        </section>
+
+        <!-- History Table -->
+        <section id="history" aria-label="Recent processing">
+          <div class="bg-surface-container rounded-lg border border-outline-variant">
+            <header class="px-gutter-lg py-gutter-md border-b border-outline-variant flex items-center justify-between">
+              <h2 class="font-title text-title-lg text-on-surface" data-design-text-token="title-lg">Recent processing</h2>
+            </header>
+
+            <div class="w-full overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="sticky top-0 bg-surface-container border-b border-outline-variant">
+                  <tr>
+                    <th scope="col" class="py-2.5 px-gutter-lg font-label text-label-md uppercase text-on-surface-variant"><span data-design-text-token="label-md">File</span></th>
+                    <th scope="col" class="py-2.5 px-gutter-md font-label text-label-md uppercase text-on-surface-variant"><span data-design-text-token="label-md">Status</span></th>
+                    <th scope="col" class="py-2.5 px-gutter-md font-label text-label-md uppercase text-on-surface-variant"><span data-design-text-token="label-md">Time</span></th>
+                    <th scope="col" class="py-2.5 px-gutter-md font-label text-label-md uppercase text-on-surface-variant text-right"><span data-design-text-token="label-md">Rows</span></th>
+                    <th scope="col" class="py-2.5 px-gutter-lg font-label text-label-md uppercase text-on-surface-variant text-right"><span data-design-text-token="label-md">Size</span></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant">
+                  <tr class="hover:bg-surface transition-colors duration-state-change">
+                    <td class="py-3 px-gutter-lg font-mono text-mono-sm text-on-surface max-w-[260px] truncate"><span data-design-text-token="mono-sm">vendor_inventory.json</span></td>
+                    <td class="py-3 px-gutter-md"><span class="inline-flex items-center gap-2 font-body text-body-sm text-on-surface"><span class="w-2 h-2 rounded-full bg-processing" aria-hidden="true"></span><span data-design-text-token="body-sm">Processing</span></span></td>
+                    <td class="py-3 px-gutter-md font-body text-body-sm text-on-surface-variant tabular-nums"><span data-design-text-token="body-sm">Just now</span></td>
+                    <td class="py-3 px-gutter-md font-mono text-mono-sm text-on-surface-variant tabular-nums text-right"><span data-design-text-token="mono-sm">—</span></td>
+                    <td class="py-3 px-gutter-lg font-body text-body-sm text-on-surface-variant tabular-nums text-right"><span data-design-text-token="body-sm">2.10 MB</span></td>
+                  </tr>
+                  <tr class="hover:bg-surface transition-colors duration-state-change">
+                    <td class="py-3 px-gutter-lg font-mono text-mono-sm text-on-surface max-w-[260px] truncate"><span data-design-text-token="mono-sm">orders_2026-12.csv</span></td>
+                    <td class="py-3 px-gutter-md"><span class="inline-flex items-center gap-2 font-body text-body-sm text-on-surface"><span class="w-2 h-2 rounded-full bg-rejected" aria-hidden="true"></span><span data-design-text-token="body-sm">Rejected</span></span></td>
+                    <td class="py-3 px-gutter-md font-body text-body-sm text-on-surface-variant tabular-nums"><span data-design-text-token="body-sm">14 mins ago</span></td>
+                    <td class="py-3 px-gutter-md font-mono text-mono-sm text-on-surface tabular-nums text-right"><span data-design-text-token="mono-sm">14,820</span></td>
+                    <td class="py-3 px-gutter-lg font-body text-body-sm text-on-surface-variant tabular-nums text-right"><span data-design-text-token="body-sm">1.84 MB</span></td>
+                  </tr>
+                  <tr class="hover:bg-surface transition-colors duration-state-change">
+                    <td class="py-3 px-gutter-lg font-mono text-mono-sm text-on-surface max-w-[260px] truncate"><span data-design-text-token="mono-sm">customers_export.csv</span></td>
+                    <td class="py-3 px-gutter-md"><span class="inline-flex items-center gap-2 font-body text-body-sm text-on-surface"><span class="w-2 h-2 rounded-full bg-valid" aria-hidden="true"></span><span data-design-text-token="body-sm">Valid</span></span></td>
+                    <td class="py-3 px-gutter-md font-body text-body-sm text-on-surface-variant tabular-nums"><span data-design-text-token="body-sm">1 hr ago</span></td>
+                    <td class="py-3 px-gutter-md font-mono text-mono-sm text-on-surface tabular-nums text-right"><span data-design-text-token="mono-sm">8,940</span></td>
+                    <td class="py-3 px-gutter-lg font-body text-body-sm text-on-surface-variant tabular-nums text-right"><span data-design-text-token="body-sm">940 KB</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <footer class="px-gutter-lg py-3 border-t border-outline-variant">
+              <p class="font-body text-label-sm text-on-surface-variant" data-design-text-token="label-sm">Showing latest 10</p>
+            </footer>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+
+</body></html>
